@@ -209,7 +209,7 @@ MATERIAL_SPECS = [
     ("Mat_Env_WoodPlank",       "#624932", 0.88, 0.00),
     ("Mat_Env_GrassDry",        "#6E783B", 0.88, 0.00),
     ("Mat_Env_GrassLush",       "#36582A", 0.84, 0.00),
-    ("Mat_Env_RoadStripe",      "#C29C32", 0.86, 0.00),
+    ("Mat_Env_RoadStripe",      "#9E8336", 0.90, 0.00),
     ("Mat_Env_HazardYellow",    "#C89A24", 0.80, 0.00),
     ("Mat_Env_Sandbag",         "#928164", 0.94, 0.00),
     ("Mat_Env_GlassBroken",     "#223640", 0.24, 0.15),

@@ -1,4 +1,4 @@
-"""Build & export lightweight, matte-shaded War-Torn Human Fortress Battlefield GLB + QA render."""
+"""Build & export rich, matte, Baked-AO War-Torn Human Fortress Siege-Lane Battlefield GLB + QA render."""
 import json
 import math
 import os
@@ -13,7 +13,7 @@ if SCRIPT_DIR not in sys.path:
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Vector
 from mathutils.bvhtree import BVHTree
 
 from build_survivor import clear_scene, export_glb, make_collection, world_bounds
@@ -75,8 +75,7 @@ def _add_barbed_coil(bm, p0, p1, radius=0.18, turns=4, mat_idx=0):
     """Build lightweight low-poly spiral barbed wire coil segments between p0 and p1."""
     v0, v1 = Vector(p0), Vector(p1)
     axis = v1 - v0
-    length = axis.length
-    if length < 0.05:
+    if axis.length < 0.05:
         return
     z_dir = axis.normalized()
     ref = Vector((0, 0, 1)) if abs(z_dir.z) < 0.8 else Vector((0, 1, 0))
@@ -95,7 +94,7 @@ def _add_barbed_coil(bm, p0, p1, radius=0.18, turns=4, mat_idx=0):
 
 
 def _add_czech_hedgehog(bm, cx, cy, cz=0.0, scale=0.85, yaw=0.0, mat_steel=0, mat_rust=0):
-    """Three crossed rusted steel I-beams anchored in the mud as anti-tank obstacle."""
+    """Three crossed rusted steel I-beams anchored in the earth as anti-tank obstacle."""
     axes = (
         Vector(( 0.85,  0.52, 0.90)),
         Vector((-0.85,  0.52, 0.90)),
@@ -105,90 +104,134 @@ def _add_czech_hedgehog(bm, cx, cy, cz=0.0, scale=0.85, yaw=0.0, mat_steel=0, ma
     center = Vector((cx, cy, cz + 0.44 * scale))
     for i, a in enumerate(axes):
         d = (rot_m @ a).normalized() * (0.72 * scale)
-        p0 = tuple(center - d)
-        p1 = tuple(center + d)
-        add_cylinder(bm, p0, p1, 0.065 * scale, 0.055 * scale, segments=4, mat_idx=mat_rust if i % 2 else mat_steel)
+        add_cylinder(bm, tuple(center - d), tuple(center + d),
+                     0.065 * scale, 0.055 * scale, segments=4, mat_idx=mat_rust if i % 2 else mat_steel)
 
 
 def build_muddy_battlefield_terrain(materials, idx_map, col):
-    """Compact matte brown war-torn ground with subdivided AO battlegrid & zero glossy puddles."""
+    """War-torn matte brown street & mud-buried broken asphalt avenue with curbs, sidewalks & duckboards."""
     bm = bmesh.new()
     m_mud = idx_map["Mat_Env_MudWet"]
+    m_asph = idx_map["Mat_Env_AsphaltCracked"]
+    m_line = idx_map["Mat_Env_RoadStripe"]
     m_wood = idx_map["Mat_Env_WoodPlank"]
-    m_conc = idx_map["Mat_Env_ConcreteDark"]
+    m_conc = idx_map["Mat_Env_ConcreteCracked"]
+    m_dark = idx_map["Mat_Env_ConcreteDark"]
+    m_brick = idx_map["Mat_Env_BrickRuined"]
 
-    # Outer horizon skirt slightly below Z = 0.0 so central battlegrid sits cleanly on top without Z-fighting
-    add_box(bm, (2.0, 2.0, -0.10), (68.0, 56.0, 0.16), mat_idx=m_mud)
+    # Outer horizon skirt (X in [-24, +38], Y in [-22, +22], top at Z = -0.02)
+    add_box(bm, (7.0, 0.0, -0.10), (62.0, 44.0, 0.16), mat_idx=m_mud)
 
-    # Subdivided visible battlegrid (X in [-11.5, +13.5], Y in [-7.5, +9.5]) for crisp baked contact AO
-    x0, x1, nx = -11.5, 13.5, 30
-    y0, y1, ny = -7.5, 9.5, 20
+    # Subdivided visible battlegrid (X in [-10.0, +18.0], Y in [-8.0, +8.0]) for crisp baked AO
+    x0, x1, nx = -10.0, 18.0, 26
+    y0, y1, ny = -8.0, 8.0, 16
     grid_verts = []
     for iy in range(ny + 1):
         row = []
         wy = y0 + (y1 - y0) * (iy / ny)
         for ix in range(nx + 1):
             wx = x0 + (x1 - x0) * (ix / nx)
-            # Subtle organic earth heave ONLY outside central combat corridor |Y| >= 4.0
             wz = 0.0
-            if abs(wy) >= 4.0:
-                edge_t = min(1.0, (abs(wy) - 4.0) / 3.5)
-                wz = edge_t * 0.14 * (0.5 + 0.5 * math.sin(wx * 0.55 + wy * 0.72))
+            if abs(wy) >= 4.2:
+                edge_t = min(1.0, (abs(wy) - 4.2) / 3.8)
+                wz = edge_t * 0.14 * (0.5 + 0.5 * math.sin(wx * 0.50 + wy * 0.70))
             row.append(bm.verts.new((wx, wy, wz)))
         grid_verts.append(row)
 
     for iy in range(ny):
         for ix in range(nx):
-            v00 = grid_verts[iy][ix]
-            v10 = grid_verts[iy][ix + 1]
-            v11 = grid_verts[iy + 1][ix + 1]
-            v01 = grid_verts[iy + 1][ix]
-            f = bm.faces.new((v00, v10, v11, v01))
+            f = bm.faces.new((
+                grid_verts[iy][ix],
+                grid_verts[iy][ix + 1],
+                grid_verts[iy + 1][ix + 1],
+                grid_verts[iy + 1][ix],
+            ))
             f.material_index = m_mud
 
-    # Gentle sculpted earth berms framing ONLY the visible North & South sidelines
-    mud_berms = (
-        (-13.5,  13.0, 14.0, 7.0, 1.25,  0.14),
-        (  1.5,  13.8, 18.0, 6.8, 1.35, -0.05),
-        ( 15.0,  12.8, 14.0, 7.0, 1.25, -0.16),
-        (-11.0, -11.0, 15.0, 6.5, 0.90,  0.12),
-        (  5.0, -11.5, 16.0, 6.5, 0.95, -0.10),
-        ( -3.8,   5.4,  3.2, 2.1, 0.38,  0.22),
-        (  2.0,   5.3,  2.8, 1.9, 0.34, -0.18),
-        ( -2.8,  -5.6,  3.2, 2.0, 0.36, -0.20),
-        (  3.2,  -5.4,  3.0, 2.0, 0.38,  0.16),
+    # 5 fragmented mud-buried asphalt road slabs along center avenue (flush top at Z = +0.002)
+    asphalt_slabs = (
+        (-2.9,  0.05, 3.0, 4.9,  0.015),
+        ( 0.9, -0.10, 3.4, 4.6, -0.022),
+        ( 5.0,  0.08, 3.6, 4.8,  0.018),
+        ( 9.4, -0.06, 3.8, 4.7, -0.016),
+        (14.2,  0.04, 4.4, 5.0,  0.012),
     )
-    for mx, my, mw, md, mh, rz in mud_berms:
-        add_box(bm, (mx, my, mh * 0.32), (mw, md, mh), rot=(0.0, 0.0, rz),
-                bevel=0.35, taper_top=(0.56, 0.54), mat_idx=m_mud)
+    for ax, ay, aw, ad, arz in asphalt_slabs:
+        add_box(bm, (ax, ay, -0.004), (aw, ad, 0.012), rot=(0.0, 0.0, arz), mat_idx=m_asph)
 
-    # 4 sunken wooden duckboards along gate approach (Z <= 0.016 so unit soles never clip)
-    duckboard_runs = (
-        (-4.0,  2.72, 2.1,  0.04),
-        (-1.2,  2.80, 2.0, -0.05),
-        (-3.8, -2.76, 2.1, -0.04),
-        (-1.0, -2.82, 2.0,  0.05),
+    # Faded broken yellow road center dashes (top at Z = +0.004)
+    for dx in (-3.2, -0.4, 2.2, 5.2, 8.2, 11.4, 14.6):
+        add_box(bm, (dx, 0.02 * math.sin(dx), 0.001), (1.35, 0.13, 0.006),
+                rot=(0.0, 0.0, 0.018 * math.cos(dx)), mat_idx=m_line)
+
+    # Shattered concrete sidewalk curbs (y = +/-2.82) & sidewalk pavement chunks along BOTH flanks
+    curb_runs = (
+        (-2.8,  2.82, 2.4,  0.02, 0.01),
+        ( 0.5,  2.84, 2.6, -0.03, 0.02),
+        ( 4.0,  2.80, 2.5,  0.04,-0.02),
+        ( 7.6,  2.85, 2.8, -0.02, 0.01),
+        (11.6,  2.82, 2.6,  0.03, 0.02),
+        (14.8,  2.84, 2.2, -0.02,-0.01),
+        (-2.6, -2.82, 2.5, -0.02, 0.02),
+        ( 0.8, -2.84, 2.4,  0.03,-0.01),
+        ( 4.3, -2.80, 2.7, -0.03, 0.02),
+        ( 8.0, -2.85, 2.6,  0.02,-0.02),
+        (11.8, -2.82, 2.5, -0.04, 0.01),
+        (14.8, -2.84, 2.2,  0.02, 0.02),
     )
-    for dx, dy, length, rz in duckboard_runs:
-        add_box(bm, (dx, dy, 0.007), (length, 0.42, 0.014), rot=(0.015, -0.01, rz), mat_idx=m_wood)
-        for sx in (-0.75, -0.25, 0.25, 0.75):
-            add_box(bm, (dx + sx * (length / 2.2), dy, 0.012), (0.14, 0.48, 0.010),
+    for idx, (cx, cy, clen, rz, tilt) in enumerate(curb_runs):
+        side_s = 1.0 if cy > 0 else -1.0
+        add_box(bm, (cx, cy, 0.052), (clen, 0.34, 0.11),
+                rot=(tilt, 0.015 * side_s, rz), bevel=0.025,
+                mat_idx=m_conc if idx % 2 == 0 else m_dark)
+        # Sidewalk concrete slab backing behind curb (|Y| = 3.15..4.85, low 0.035m flush)
+        add_box(bm, (cx + 0.15, cy + side_s * 1.02, 0.015), (clen * 1.12, 1.72, 0.04),
+                rot=(0.0, 0.0, rz * 0.5),
+                mat_idx=m_dark if idx % 3 == 0 else m_conc)
+
+    # Low broken curb rubble chunks strictly along curb margins (|Y| in [2.95, 4.25])
+    curb_debris = (
+        (-1.4,  3.15, 0.85, 0.52, 0.16,  0.32, m_conc),
+        ( 2.2,  3.08, 0.92, 0.56, 0.14, -0.24, m_brick),
+        ( 6.6,  3.12, 0.78, 0.48, 0.15,  0.42, m_dark),
+        ( 9.5,  3.25, 0.95, 0.58, 0.18, -0.18, m_brick),
+        (-1.0, -3.12, 0.88, 0.52, 0.15, -0.28, m_brick),
+        ( 1.9, -3.10, 0.82, 0.50, 0.16,  0.36, m_conc),
+        ( 7.2, -3.14, 0.90, 0.54, 0.17, -0.22, m_dark),
+        (10.2, -3.22, 0.86, 0.52, 0.16,  0.26, m_conc),
+    )
+    for dx, dy, dw, dd, dh, rz, mat_i in curb_debris:
+        add_box(bm, (dx, dy, 0.03), (dw, dd, dh), rot=(0.08, -0.07, rz), bevel=0.04, mat_idx=mat_i)
+
+    # 4 sunken wooden duckboards near Fortress approach (Z <= 0.014)
+    for dx, dy, length, rz in (
+        (-4.0,  2.35, 1.9,  0.04),
+        (-1.3,  2.55, 1.8, -0.05),
+        (-3.8, -2.35, 1.9, -0.04),
+        (-1.1, -2.55, 1.8,  0.05),
+    ):
+        add_box(bm, (dx, dy, 0.006), (length, 0.42, 0.012), rot=(0.015, -0.01, rz), mat_idx=m_wood)
+        for sx in (-0.65, -0.22, 0.22, 0.65):
+            add_box(bm, (dx + sx * (length / 2.0), dy, 0.011), (0.14, 0.46, 0.009),
                     rot=(-0.015, 0.015, rz + 0.03 * sx), mat_idx=m_wood)
 
-    # 2 half-buried broken concrete road slabs along mud margins
-    for sx, sy, sw, sd, sh, rz in (
-        (-0.6,  3.95, 1.30, 0.90, 0.14,  0.32),
-        ( 3.8, -4.05, 1.45, 0.86, 0.15, -0.38),
+    # Outer earth berms framing beyond sidewalks
+    for mx, my, mw, md, mh, rz in (
+        (-6.0,  11.0, 18.0, 7.5, 1.15,  0.10),
+        ( 7.0,  11.5, 20.0, 7.5, 1.25, -0.06),
+        (-5.5, -11.0, 18.0, 7.5, 1.10, -0.08),
+        ( 7.5, -11.5, 20.0, 7.5, 1.20,  0.08),
     ):
-        add_box(bm, (sx, sy, 0.02), (sw, sd, sh), rot=(0.06, -0.08, rz), bevel=0.04, mat_idx=m_conc)
+        add_box(bm, (mx, my, mh * 0.30), (mw, md, mh), rot=(0.0, 0.0, rz),
+                bevel=0.40, taper_top=(0.56, 0.54), mat_idx=m_mud)
 
     obj, tris = finalize_mesh("Env_MuddyGround", bm, materials, collection=col)
-    apply_box_uvs(obj, tex_scale=0.16)
+    apply_box_uvs(obj, tex_scale=0.24)
     return obj, tris
 
 
 def build_human_fortress_base(materials, idx_map, col):
-    """Streamlined Apocalypse Scrap-Metal Fortress + Blast Gate + Watchtower (no hidden rear clutter)."""
+    """Detailed Apocalypse Scrap-Metal Fortress + Blast Gate + Watchtower + Forward Pillboxes."""
     bm = bmesh.new()
     m_steel = idx_map["Mat_Env_FortressSteel"]
     m_rust = idx_map["Mat_Env_RustHeavy"]
@@ -201,8 +244,9 @@ def build_human_fortress_base(materials, idx_map, col):
     m_fire = idx_map["Mat_Env_FireCore"]
     m_conc = idx_map["Mat_Env_ConcreteDark"]
     m_metal = idx_map["Mat_Env_MetalScrap"]
+    m_crate = idx_map["Mat_Env_CrateGreen"]
 
-    # 1. Angled Scrap-Metal Palisade Perimeter Wings (visible North & South flanks)
+    # 1. Angled Scrap-Metal Palisade Perimeter Wings
     wall_segments = (
         (-5.65,  2.55, 2.35, 3.15, -14.0),
         (-6.35,  4.45, 2.25, 3.25, -34.0),
@@ -236,7 +280,7 @@ def build_human_fortress_base(materials, idx_map, col):
         add_cylinder(bm, (bx, by, 0.0), (wx - 0.15 * math.cos(rz), wy - 0.15 * math.sin(rz), wh * 0.72),
                      0.09, 0.08, segments=6, mat_idx=m_wood)
 
-    # 2. Central Armored Steel Blast Gate Towers & Overhead Gantry (X = -5.35, Y = +/-1.48)
+    # 2. Central Armored Steel Blast Gate Towers + Ribbed Overhead Gantry
     for side in (-1.0, 1.0):
         gy = side * 1.48
         add_box(bm, (-5.38, gy, 1.65), (0.72, 0.68, 3.30), bevel=0.04, taper_top=(0.90, 0.90), mat_idx=m_conc)
@@ -249,12 +293,16 @@ def build_human_fortress_base(materials, idx_map, col):
 
     add_box(bm, (-5.38, 0.0, 3.12), (0.78, 3.65, 0.52), bevel=0.04, mat_idx=m_steel)
     add_box(bm, (-5.00, 0.0, 3.12), (0.08, 2.60, 0.24), mat_idx=m_haz)
-    _add_barbed_coil(bm, (-5.20, -1.75, 3.56), (-5.20, 1.75, 3.56), radius=0.20, turns=5, mat_idx=m_wire)
+    # Overhead steel structural cross-ribs atop Blast Gate Gantry (adds crisp top-down detail)
+    for ry in (-1.2, -0.4, 0.4, 1.2):
+        add_box(bm, (-5.38, ry, 3.40), (0.86, 0.14, 0.08), mat_idx=m_rust)
+    add_box(bm, (-5.38, 0.0, 3.40), (0.14, 3.30, 0.07), mat_idx=m_metal)
+    _add_barbed_coil(bm, (-5.20, -1.75, 3.58), (-5.20, 1.75, 3.58), radius=0.20, turns=5, mat_idx=m_wire)
     for side in (-1.0, 1.0):
         add_box(bm, (-5.58, side * 1.24, 1.15), (0.78, 0.12, 2.25), rot=(0.0, 0.0, side * 0.38), bevel=0.02, mat_idx=m_rust)
 
-    # 3. Elevated Guard Watchtower ("Menara Jaga") at X = -6.60, Y = +3.30
-    wt_x, wt_y = -6.60, 3.30
+    # 3. Elevated Guard Watchtower ("Menara Jaga") at X = -6.50, Y = +3.35
+    wt_x, wt_y = -6.50, 3.35
     wt_r = 1.02
     wt_h = 3.45
     corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
@@ -267,12 +315,10 @@ def build_human_fortress_base(materials, idx_map, col):
     for c_i in range(4):
         c0 = corners[c_i]
         c1 = corners[(c_i + 1) % 4]
-        p00 = (wt_x + c0[0] * (wt_r + 0.14), wt_y + c0[1] * (wt_r + 0.14), 0.35)
-        p01 = (wt_x + c1[0] * (wt_r + 0.05), wt_y + c1[1] * (wt_r + 0.05), wt_h * 0.52)
-        p10 = (wt_x + c1[0] * (wt_r + 0.14), wt_y + c1[1] * (wt_r + 0.14), 0.35)
-        p11 = (wt_x + c0[0] * (wt_r + 0.05), wt_y + c0[1] * (wt_r + 0.05), wt_h * 0.52)
-        add_cylinder(bm, p00, p01, 0.05, 0.05, segments=4, mat_idx=m_wood)
-        add_cylinder(bm, p10, p11, 0.05, 0.05, segments=4, mat_idx=m_wood)
+        add_cylinder(bm, (wt_x + c0[0] * (wt_r + 0.14), wt_y + c0[1] * (wt_r + 0.14), 0.35),
+                     (wt_x + c1[0] * (wt_r + 0.05), wt_y + c1[1] * (wt_r + 0.05), wt_h * 0.52), 0.05, 0.05, segments=4, mat_idx=m_wood)
+        add_cylinder(bm, (wt_x + c1[0] * (wt_r + 0.14), wt_y + c1[1] * (wt_r + 0.14), 0.35),
+                     (wt_x + c0[0] * (wt_r + 0.05), wt_y + c0[1] * (wt_r + 0.05), wt_h * 0.52), 0.05, 0.05, segments=4, mat_idx=m_wood)
 
     add_box(bm, (wt_x, wt_y, wt_h), (2.48, 2.48, 0.20), bevel=0.03, mat_idx=m_wood)
     for wall_pos, wall_sz in (
@@ -284,7 +330,10 @@ def build_human_fortress_base(materials, idx_map, col):
         add_box(bm, wall_pos, wall_sz, bevel=0.02, mat_idx=m_steel)
     add_box(bm, (wt_x + 1.12, wt_y, wt_h + 0.90), (0.28, 2.10, 0.24), bevel=0.04, mat_idx=m_bag)
 
+    # Sloped corrugated watchtower roof + overhead structural cross-ribs (reads crisply from 47deg camera)
     add_box(bm, (wt_x, wt_y, wt_h + 2.02), (2.68, 2.68, 0.18), rot=(0.0, -0.14, 0.0), bevel=0.03, mat_idx=m_rust)
+    for ry in (-0.90, 0.0, 0.90):
+        add_box(bm, (wt_x, wt_y + ry, wt_h + 2.13), (2.74, 0.14, 0.07), rot=(0.0, -0.14, 0.0), mat_idx=m_metal)
     for sy_off in (-0.58, 0.58):
         add_cylinder(bm, (wt_x + 1.05, wt_y + sy_off, wt_h + 1.65), (wt_x + 1.48, wt_y + sy_off - 0.10, wt_h + 1.50),
                      0.14, 0.20, segments=6, mat_idx=m_metal)
@@ -292,10 +341,20 @@ def build_human_fortress_base(materials, idx_map, col):
     add_cylinder(bm, (wt_x - 0.35, wt_y, wt_h + 2.05), (wt_x - 0.35, wt_y, wt_h + 4.10), 0.055, 0.03, segments=6, mat_idx=m_metal)
     add_box(bm, (wt_x - 0.35, wt_y, wt_h + 4.18), (0.22, 0.22, 0.26), bevel=0.03, mat_idx=m_ember)
 
-    # 4. 2 Front Anti-Tank Czech Hedgehogs flanking approach
+    # 4. 2 Forward Curved Sandbag Firing Pillboxes + Stacked Military Ammo Crates
+    for side in (-1.0, 1.0):
+        px, py = -4.25, side * 2.15
+        for row_i in range(2):
+            add_box(bm, (px + row_i * 0.06, py, 0.18 + row_i * 0.28),
+                    (0.55, 1.45, 0.30), rot=(0.0, 0.0, -side * 0.42), bevel=0.05, mat_idx=m_bag)
+        # Ammo crates nestled behind pillbox
+        add_box(bm, (px - 0.45, py + side * 0.22, 0.24), (0.58, 0.44, 0.48), rot=(0.0, 0.0, side * 0.25), bevel=0.02, mat_idx=m_crate)
+        add_box(bm, (px - 0.42, py + side * 0.24, 0.62), (0.44, 0.34, 0.28), rot=(0.0, 0.0, -side * 0.15), bevel=0.02, mat_idx=m_crate)
+
+    # 5. 2 Front Anti-Tank Czech Hedgehogs flanking approach
     for hx, hy, sc, yaw in (
-        (-4.35,  2.95, 0.86,  0.42),
-        (-4.35, -2.95, 0.86, -0.48),
+        (-4.15,  2.95, 0.86,  0.42),
+        (-4.15, -2.95, 0.86, -0.48),
     ):
         _add_czech_hedgehog(bm, hx, hy, cz=0.0, scale=sc, yaw=yaw, mat_steel=m_steel, mat_rust=m_rust)
 
@@ -305,7 +364,7 @@ def build_human_fortress_base(materials, idx_map, col):
 
 
 def _build_war_ruin_piece(materials, idx_map, col, name, loc, rot_z_deg=0.0, height=7.0, variant=0):
-    """Artillery-shelled abandoned building ruin visible behind combat corridor."""
+    """Artillery-shelled abandoned building ruin visible along left or right avenue flank."""
     bm = bmesh.new()
     m_conc = idx_map["Mat_Env_ConcreteCracked"]
     m_dark = idx_map["Mat_Env_ConcreteDark"]
@@ -343,6 +402,66 @@ def _build_war_ruin_piece(materials, idx_map, col, name, loc, rot_z_deg=0.0, hei
     obj.rotation_euler = Euler((0.0, 0.0, math.radians(rot_z_deg)), "XYZ")
     apply_box_uvs(obj, tex_scale=0.38)
     return obj
+
+
+def _build_top_overpass_arch(materials, idx_map, col):
+    """Shattered concrete highway overpass piers + snapped deck stubs framing East/top zombie spawn."""
+    bm = bmesh.new()
+    m_conc = idx_map["Mat_Env_ConcreteCracked"]
+    m_dark = idx_map["Mat_Env_ConcreteDark"]
+    m_asph = idx_map["Mat_Env_AsphaltCracked"]
+    m_rust = idx_map["Mat_Env_RustHeavy"]
+    m_haz = idx_map["Mat_Env_HazardYellow"]
+
+    ox = 12.6
+    for side in (-1.0, 1.0):
+        py = side * 4.45
+        # Heavy highway concrete pier footing & tapered column
+        add_box(bm, (ox, py, 0.35), (2.3, 2.2, 0.70), bevel=0.06, mat_idx=m_dark)
+        add_box(bm, (ox, py, 2.35), (1.75, 1.65, 3.90), bevel=0.05, taper_top=(0.86, 0.88), mat_idx=m_conc)
+        add_box(bm, (ox, py - side * 0.86, 1.45), (0.22, 0.06, 0.65), mat_idx=m_haz)
+        # Crosshead support beam
+        add_box(bm, (ox, py - side * 0.35, 4.35), (2.5, 2.6, 0.58), bevel=0.04, mat_idx=m_dark)
+
+        # Broken jagged overpass deck stub jutting inward toward center road (leaves ~4.7m sky gap open)
+        stub_y = side * 3.55
+        tilt_x = side * 0.06
+        add_box(bm, (ox, stub_y, 4.78), (3.1, 2.75, 0.44), rot=(tilt_x, 0.0, side * 0.04), bevel=0.04, mat_idx=m_conc)
+        add_box(bm, (ox, stub_y, 5.02), (2.95, 2.55, 0.08), rot=(tilt_x, 0.0, side * 0.04), mat_idx=m_asph)
+        # Broken highway parapet guardrails
+        add_box(bm, (ox - 1.38, stub_y, 5.28), (0.24, 2.45, 0.56), rot=(tilt_x, 0.0, side * 0.04), bevel=0.03, mat_idx=m_dark)
+        add_box(bm, (ox + 1.38, stub_y, 5.28), (0.24, 2.45, 0.56), rot=(tilt_x, 0.0, side * 0.04), bevel=0.03, mat_idx=m_dark)
+
+        # Snapped exposed steel rebar jutting inward from fractured concrete edge
+        edge_y = side * 2.22
+        for k, rx_off in enumerate((-1.0, -0.35, 0.35, 1.0)):
+            add_cylinder(
+                bm,
+                (ox + rx_off, edge_y, 4.72 + (k % 2) * 0.10),
+                (ox + rx_off + 0.12 * (k % 2 - 0.5), edge_y - side * (0.68 + 0.14 * (k % 2)), 4.48 - 0.15 * (k % 2)),
+                0.032, 0.022, segments=4, mat_idx=m_rust,
+            )
+
+    obj, _ = finalize_mesh("Tmp_Overpass_Top", bm, materials, collection=col)
+    apply_box_uvs(obj, tex_scale=0.36)
+    return obj
+
+
+def _build_military_ammo_stack(materials, idx_map, collection=None, name="Tmp_AmmoStack"):
+    """Lightweight stacked olive military ammo/supply crates for sidewalk fortifications."""
+    bm = bmesh.new()
+    m_crate = idx_map["Mat_Env_CrateGreen"]
+    m_wood = idx_map["Mat_Env_WoodPlank"]
+    m_metal = idx_map["Mat_Env_MetalScrap"]
+
+    add_box(bm, (0.0, 0.0, 0.24), (0.82, 0.58, 0.48), bevel=0.02, mat_idx=m_crate)
+    add_box(bm, (0.0, 0.0, 0.25), (0.84, 0.10, 0.44), mat_idx=m_metal)
+    add_box(bm, (0.14, 0.56, 0.20), (0.64, 0.44, 0.40), rot=(0.0, 0.0, 0.28), bevel=0.02, mat_idx=m_wood)
+    add_box(bm, (-0.06, 0.08, 0.64), (0.58, 0.42, 0.34), rot=(0.0, 0.0, -0.22), bevel=0.02, mat_idx=m_crate)
+
+    obj, tris = finalize_mesh(name, bm, materials, collection=collection)
+    apply_box_uvs(obj, tex_scale=0.65)
+    return obj, tris
 
 
 def _merge_objects_into_single_mesh(name, src_objs, materials, col):
@@ -443,7 +562,6 @@ def _bake_scene_vertex_ao(objs):
                 fn = fn.normalized()
             f_center = m_world @ f.calc_center_median()
 
-            # Orthonormal basis around face normal
             ref = Vector((0.0, 0.0, 1.0)) if abs(fn.z) < 0.85 else Vector((0.0, 1.0, 0.0))
             t1 = fn.cross(ref).normalized()
             t2 = fn.cross(t1).normalized()
@@ -477,26 +595,23 @@ def _bake_scene_vertex_ao(objs):
                     r = g = b = ao
 
                     if is_ground:
-                        # Subtle darker churned mud combat corridor + smooth dusk edge vignette
-                        if -6.0 <= v_w.x <= 10.0 and abs(v_w.y) <= 2.5:
-                            lane_t = 1.0 - abs(v_w.y) / 2.5
-                            r *= 1.0 - 0.12 * lane_t
-                            g *= 1.0 - 0.14 * lane_t
-                            b *= 1.0 - 0.16 * lane_t
-                        rad = math.hypot(v_w.x - 1.0, v_w.y)
-                        if rad > 15.0:
-                            vig = min(1.0, (rad - 15.0) / 16.0)
+                        if -6.0 <= v_w.x <= 16.0 and abs(v_w.y) <= 2.7:
+                            lane_t = 1.0 - abs(v_w.y) / 2.7
+                            r *= 1.0 - 0.11 * lane_t
+                            g *= 1.0 - 0.13 * lane_t
+                            b *= 1.0 - 0.15 * lane_t
+                        rad = math.hypot(v_w.x - 3.0, v_w.y)
+                        if rad > 19.0:
+                            vig = min(1.0, (rad - 19.0) / 14.0)
                             r *= 1.0 - 0.34 * vig
                             g *= 1.0 - 0.36 * vig
                             b *= 1.0 - 0.38 * vig
                     else:
-                        # Root vertical structures into brown mud/soot near ground Z = 0..0.78m
                         if 0.0 <= v_w.z < 0.78:
                             gf = ((1.0 - v_w.z / 0.78) ** 1.5) * 0.38
                             r = r * (1.0 - gf) + 0.56 * gf
                             g = g * (1.0 - gf) + 0.48 * gf
                             b = b * (1.0 - gf) + 0.42 * gf
-                        # Subtle cool shade on downward/shaded faces
                         if fn.z < -0.1:
                             b = min(1.0, b * 1.06)
 
@@ -532,7 +647,6 @@ def _prune_unused_materials(objs):
         mesh.polygons.foreach_set("material_index", new_indices)
         mesh.update()
 
-    # Remove unreferenced materials and images so GLB packs ONLY active textures
     for mat in list(bpy.data.materials):
         if mat.users == 0:
             bpy.data.materials.remove(mat)
@@ -542,38 +656,50 @@ def _prune_unused_materials(objs):
 
 
 def build_war_battlefield_scene(materials, idx_map, collection=None):
-    """Assemble lightweight, matte 4-mesh War-Torn Human Fortress Battlefield Diorama."""
+    """Assemble lightweight 4-mesh Siege-Lane Human Fortress Diorama (dense left+right flanking detail)."""
     col = collection if collection is not None else bpy.context.scene.collection
 
-    # 1. Ground mesh
     ground_obj, _ = build_muddy_battlefield_terrain(materials, idx_map, col)
-
-    # 2. Human Fortress mesh
     fortress_obj, _ = build_human_fortress_base(materials, idx_map, col)
 
-    # 3. Only 2 visible bombed ruins behind combat corridor -> merged into Env_VisibleRuins
+    # Flanking bombed ruins (Left + Right) + Shattered Top Highway Overpass Arch
     ruin_pieces = [
-        _build_war_ruin_piece(materials, idx_map, col, "Tmp_Ruin_WC", (-1.8, 7.8, 0.0), rot_z_deg=-4.0, height=6.8, variant=1),
-        _build_war_ruin_piece(materials, idx_map, col, "Tmp_Ruin_EC", ( 4.6, 8.2, 0.0), rot_z_deg= 5.0, height=7.3, variant=2),
+        _build_war_ruin_piece(materials, idx_map, col, "Tmp_Ruin_L", (7.8,  5.4, 0.0), rot_z_deg=-8.0,  height=6.8, variant=1),
+        _build_war_ruin_piece(materials, idx_map, col, "Tmp_Ruin_R", (7.4, -5.5, 0.0), rot_z_deg=186.0, height=7.0, variant=2),
+        _build_top_overpass_arch(materials, idx_map, col),
     ]
     ruins_obj, _ = _merge_objects_into_single_mesh("Env_VisibleRuins", ruin_pieces, materials, col)
 
-    # 4. Only visible midground war props -> merged into Env_WarProps
+    # Curated storytelling props framing BOTH Left (+Y Blender) & Right (-Y Blender) sidewalks
     prop_specs = (
-        (build_env_wrecked_car,        "Tmp_WreckedCar_N",   (-1.1,  4.2, 0.0), -18.0, 1.0),
-        (build_env_police_cruiser,     "Tmp_PoliceCruiser",  ( 3.3,  4.3, 0.0), 160.0, 1.0),
-        (build_env_fire_barrel,        "Tmp_FireBarrel_N",   (-4.65, 2.35, 0.0), 15.0, 1.0),
-        (build_env_fire_barrel,        "Tmp_FireBarrel_S",   (-4.65,-2.35, 0.0),-25.0, 1.0),
-        (build_env_sandbag_barricade,  "Tmp_MidSandbag_N",   (-0.3,  3.4, 0.0), -10.0, 1.0),
-        (build_env_jersey_barrier,     "Tmp_Barrier_SW",     (-2.3, -3.7, 0.0),  10.0, 1.0),
-        (build_env_jersey_barrier,     "Tmp_Barrier_SE",     ( 2.8, -3.8, 0.0), -14.0, 1.0),
-        (build_env_rubble_crater,      "Tmp_Crater_N",       (-2.1,  5.1, 0.0),  20.0, 0.90),
-        (build_env_rubble_crater,      "Tmp_Crater_S",       ( 2.5, -4.9, 0.0), -25.0, 0.88),
-        (build_env_street_lamp_broken, "Tmp_Lamp_E",         ( 5.4,  3.9, 0.0), 170.0, 1.0),
-        (build_env_dead_tree,          "Tmp_DeadTree_C",     ( 1.2,  6.3, 0.0), 105.0, 0.92),
-        (build_env_grass_clump_tall,   "Tmp_DeadGrass_0",    (-3.2,  3.6, 0.0),  40.0, 0.95),
-        (build_env_grass_clump_tall,   "Tmp_DeadGrass_1",    ( 1.0,  3.7, 0.0), 145.0, 0.95),
-        (build_env_grass_clump_tall,   "Tmp_DeadGrass_2",    ( 4.4,  3.5, 0.0), 210.0, 0.95),
+        # Left flank (+Y Blender / -Z Three.js)
+        (build_env_fire_barrel,        "Tmp_FireBarrel_GateN", (-4.55,  2.35, 0.0),  15.0, 1.0),
+        (build_env_sandbag_barricade,  "Tmp_Sandbag_L1",       (-2.80,  3.45, 0.0), -12.0, 1.0),
+        (_build_military_ammo_stack,   "Tmp_Crate_L1",         (-2.00,  3.85, 0.0),  18.0, 1.0),
+        (build_env_wrecked_car,        "Tmp_WreckedCar_L",     (-0.90,  4.10, 0.0), -16.0, 1.0),
+        (build_env_rubble_crater,      "Tmp_Crater_L",         ( 1.20,  4.80, 0.0),  25.0, 0.88),
+        (build_env_police_cruiser,     "Tmp_PoliceCruiser",    ( 3.20,  4.20, 0.0), 162.0, 1.0),
+        (build_env_street_lamp_broken, "Tmp_Lamp_L",           ( 4.80,  3.70, 0.0), 172.0, 1.0),
+        (build_env_jersey_barrier,     "Tmp_Barrier_L",        ( 5.50,  3.35, 0.0), -10.0, 1.0),
+        (_build_military_ammo_stack,   "Tmp_Crate_L2",         ( 6.50,  3.85, 0.0), -22.0, 1.0),
+        (build_env_dead_tree,          "Tmp_DeadTree_L",       (10.40,  5.00, 0.0),  40.0, 0.90),
+        (build_env_grass_clump_tall,   "Tmp_DeadGrass_L0",     (-2.60,  3.15, 0.0),  35.0, 0.92),
+        (build_env_grass_clump_tall,   "Tmp_DeadGrass_L2",     ( 5.90,  3.25, 0.0), 215.0, 0.92),
+
+        # Right flank (-Y Blender / +Z Three.js)
+        (build_env_fire_barrel,        "Tmp_FireBarrel_GateS", (-4.55, -2.35, 0.0), -25.0, 1.0),
+        (_build_military_ammo_stack,   "Tmp_Crate_R1",         (-3.30, -3.55, 0.0), -14.0, 1.0),
+        (build_env_jersey_barrier,     "Tmp_Barrier_R1",       (-1.60, -3.55, 0.0),  12.0, 1.0),
+        (build_env_sandbag_barricade,  "Tmp_Sandbag_R1",       ( 0.40, -3.45, 0.0), 175.0, 1.0),
+        (build_env_rubble_crater,      "Tmp_Crater_R",         ( 1.60, -4.80, 0.0), -28.0, 0.90),
+        (build_env_wrecked_car,        "Tmp_WreckedCar_R",     ( 3.10, -4.25, 0.0),  24.0, 1.0),
+        (build_env_fire_barrel,        "Tmp_FireBarrel_MidR",  ( 2.60, -3.35, 0.0),  35.0, 1.0),
+        (build_env_street_lamp_broken, "Tmp_Lamp_R",           ( 5.20, -3.65, 0.0),  -8.0, 1.0),
+        (build_env_jersey_barrier,     "Tmp_Barrier_R2",       ( 5.60, -3.45, 0.0), -15.0, 1.0),
+        (_build_military_ammo_stack,   "Tmp_Crate_R2",         ( 9.80, -3.85, 0.0),  25.0, 1.0),
+        (build_env_dead_tree,          "Tmp_DeadTree_R",       (10.80, -5.00, 0.0), 125.0, 0.90),
+        (build_env_grass_clump_tall,   "Tmp_DeadGrass_R0",     (-2.40, -3.15, 0.0),  55.0, 0.92),
+        (build_env_grass_clump_tall,   "Tmp_DeadGrass_R2",     ( 6.10, -3.25, 0.0), 275.0, 0.92),
     )
     prop_pieces = []
     for fn, pname, ploc, prz, psc in prop_specs:
@@ -598,10 +724,10 @@ def render_war_qa_sheet(out_path):
     materials, idx_map = create_materials(with_env_textures=True, env_vertex_ao=True)
     build_war_battlefield_scene(materials, idx_map)
 
-    _add_dusk_lights(center=(0.0, 1.5, 1.6), scale=2.8, bg_rgb=(0.08, 0.10, 0.14), atmospheric_sky=True)
+    _add_dusk_lights(center=(3.0, 0.0, 1.4), scale=3.2, bg_rgb=(0.08, 0.10, 0.14), atmospheric_sky=True)
     _add_bounded_atmosphere_haze(scene)
 
-    for lname, lx, ly in (("FireGateN", -4.65, 2.35), ("FireGateS", -4.65, -2.35)):
+    for lname, lx, ly in (("FireGateN", -4.55, 2.35), ("FireGateS", -4.55, -2.35), ("FireMidR", 2.60, -3.35)):
         pl_data = bpy.data.lights.new(name=lname, type="POINT")
         pl_data.energy = 380.0
         pl_data.color = (1.0, 0.48, 0.14)
@@ -612,7 +738,7 @@ def render_war_qa_sheet(out_path):
 
     cam_data = bpy.data.cameras.new("WarQACam")
     cam_data.type = "PERSP"
-    cam_data.lens = 26.0
+    cam_data.lens = 25.0
     cam_data.clip_start = 0.1
     cam_data.clip_end = 220.0
     cam = bpy.data.objects.new("WarQACam", cam_data)
@@ -620,9 +746,9 @@ def render_war_qa_sheet(out_path):
     scene.camera = cam
 
     views = [
-        ("wide",          (-1.0, -15.5, 6.4), (-0.4, 1.0, 1.4), 1400, 620),
-        ("fortress",      (-2.2,  -9.8, 4.0), (-5.2, 1.2, 1.9), 1400, 620),
-        ("over_fortress", (-11.2, -7.2, 7.2), ( 1.6, 0.5, 1.0), 1400, 620),
+        ("siege_lane",      (-11.4, -0.45, 16.2), ( 3.4, 0.05, 0.2), 1400, 620),
+        ("diagonal_wide",   ( -5.2, -18.5, 10.6), ( 2.2, 0.20, 1.2), 1400, 620),
+        ("fortress_detail", ( -9.2,  -3.8,  9.6), (-2.0, 0.20, 1.0), 1400, 620),
     ]
     panels = []
     for tag, loc, tgt, w, h in views:
@@ -653,7 +779,7 @@ def main():
     os.makedirs(os.path.join(PROJECT_DIR, "renders"), exist_ok=True)
 
     print("=" * 74)
-    print("BUILDING LIGHTWEIGHT MATTE HUMAN FORTRESS BATTLEFIELD (NO ZOMBIE BASE)")
+    print("BUILDING DENSE MATTE SIEGE-LANE FORTRESS BATTLEFIELD (BAKED AO)")
     clear_scene()
     col = make_collection("WarBattlefield")
     materials, idx_map = create_materials(with_env_textures=True, env_vertex_ao=True)
@@ -674,10 +800,10 @@ def main():
     )
     if len(objs) != 4:
         raise RuntimeError(f"Expected 4 meshes, got {len(objs)}")
-    if total_tris > 14000:
-        raise RuntimeError(f"Expected <= 14000 tris, got {total_tris}")
-    if info["bytes"] >= 4.0 * 1024 * 1024:
-        raise RuntimeError(f"Expected GLB < 4.0 MB, got {info['bytes'] / (1024*1024):.2f} MB")
+    if total_tris > 18500:
+        raise RuntimeError(f"Expected <= 18500 tris, got {total_tris}")
+    if info["bytes"] >= 4.5 * 1024 * 1024:
+        raise RuntimeError(f"Expected GLB < 4.5 MB, got {info['bytes'] / (1024*1024):.2f} MB")
     if info["images"] < 10:
         raise RuntimeError(f"Expected >= 10 PBR images, got {info['images']}")
     if not info["has_color0"]:

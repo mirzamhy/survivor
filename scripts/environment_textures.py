@@ -46,28 +46,27 @@ def _generate_env_archetype(arch, mat_name, base_hex, base_roughness):
     gy, gx = np.meshgrid(lin, lin, indexing="ij")
 
     if arch == "asphalt_cracked":
-        # Cracked weathered asphalt road with sharp dark fissures & gravel grit
+        # Weathered dusty war-torn asphalt road with subtle cracks & gravel grit (matte, no harsh cartoon gaps)
         fbm_coarse = _periodic_fbm(n, 4, seed=101)
         fbm_grit = _periodic_fbm(n, 6, seed=107)
+        fine_agg = _periodic_value_noise(n, 112, seed=109)
         wx = _periodic_fbm(n, 4, seed=113)
         wy = _periodic_fbm(n, 4, seed=127)
-        _, v_edge, v_cell = _periodic_voronoi(n, 14, seed=131)
-        edge_w = _domain_warp(v_edge, wx, wy, 14.0)
+        _, v_edge, v_cell = _periodic_voronoi(n, 12, seed=131)
+        edge_w = _domain_warp(v_edge, wx, wy, 10.0)
 
-        # Primary deep fissures + hairline branching cracks
-        fissure = np.clip(1.0 - edge_w / 0.055, 0.0, 1.0) ** 1.3
-        crack_lip = np.clip(1.0 - np.abs(edge_w - 0.058) / 0.025, 0.0, 1.0)
+        fissure = np.clip(1.0 - edge_w / 0.036, 0.0, 1.0) ** 1.4
+        crack_lip = np.clip(1.0 - np.abs(edge_w - 0.040) / 0.022, 0.0, 1.0)
 
-        base_rgb = _mix(_c("#262A30"), _c("#363B42"), fbm_coarse * 0.65 + fbm_grit * 0.35)
-        # Subtle worn tire track sheen / dust patches
-        dust = np.clip((fbm_coarse - 0.55) / 0.45, 0.0, 1.0)
-        rgb = _mix(base_rgb, _c("#4A443C"), dust * 0.40)
-        rgb = _mix(rgb, _c("#4E473D"), crack_lip * 0.45)
-        rgb = _mix(rgb, _c("#141518"), fissure * 0.92)
+        base_rgb = _mix(_c("#292C31"), _c("#393D43"), 0.55 * fbm_coarse + 0.30 * fbm_grit + 0.15 * fine_agg)
+        dust = np.clip((fbm_coarse - 0.50) / 0.50, 0.0, 1.0)
+        rgb = _mix(base_rgb, _c("#4E453B"), dust * 0.45)
+        rgb = _mix(rgb, _c("#524B42"), crack_lip * 0.30)
+        rgb = _mix(rgb, _c("#1B1C20"), fissure * 0.45)
 
-        height = np.clip(0.65 + 0.14 * fbm_grit - 0.58 * fissure + 0.08 * crack_lip, 0.0, 1.0)
-        rough_map = np.clip(0.84 + 0.08 * fbm_grit - 0.08 * fbm_coarse + 0.10 * fissure, 0.68, 0.96)
-        norm_rgba = _height_to_normal_rgba(height, strength=3.8)
+        height = np.clip(0.64 + 0.12 * fbm_grit + 0.06 * fine_agg - 0.34 * fissure + 0.06 * crack_lip, 0.0, 1.0)
+        rough_map = np.clip(0.88 + 0.05 * fbm_grit - 0.04 * fbm_coarse + 0.05 * fissure, 0.84, 0.97)
+        norm_rgba = _height_to_normal_rgba(height, strength=2.4)
 
     elif arch == "soil_cracked":
         # Parched cracked earth with raised sun-baked plates & deep mud trenches
@@ -202,26 +201,30 @@ def _generate_env_archetype(arch, mat_name, base_hex, base_roughness):
         norm_rgba = _height_to_normal_rgba(height, strength=2.8)
 
     elif arch == "mud_wet":
-        # Compacted matte war-torn brown soil with damp ruts & dry earth gravel grain (NEVER glossy!)
+        # Compacted matte war-torn brown soil with micro-grit, dry pebble flecks & wheel striations (zero gloss!)
         fbm_macro = _periodic_fbm(n, 5, seed=809)
         fbm_clump = _periodic_fbm(n, 6, seed=811)
-        fine_grit = _periodic_value_noise(n, 96, seed=817)
+        fine_grit = _periodic_value_noise(n, 128, seed=817)
+        pebble_noise = _periodic_value_noise(n, 160, seed=829)
+        pebbles = np.clip((pebble_noise - 0.78) / 0.22, 0.0, 1.0)
         wx = _periodic_fbm(n, 4, seed=821)
         wy = _periodic_fbm(n, 4, seed=823)
-        rut_wave = 0.5 + 0.5 * np.sin(gy * 2.0 * np.pi * 3.0 + wx * 3.2)
+        rut_wave = 0.5 + 0.5 * np.sin(gy * 2.0 * np.pi * 4.0 + wx * 3.2)
+        track_striation = 0.5 + 0.5 * np.sin(gx * 2.0 * np.pi * 9.0 + wy * 1.8)
         mud_warp = _domain_warp(fbm_macro, wx, wy, 7.5)
         wet_pocket = np.clip((0.50 - mud_warp) / 0.34, 0.0, 1.0) ** 1.25
-        rut_trough = np.clip((0.46 - rut_wave) / 0.38, 0.0, 1.0) * 0.45
-        moisture = np.clip(wet_pocket * 0.80 + rut_trough * 0.40, 0.0, 1.0)
+        rut_trough = np.clip((0.46 - rut_wave) / 0.38, 0.0, 1.0) * 0.42 + (1.0 - track_striation) * 0.12
+        moisture = np.clip(wet_pocket * 0.76 + rut_trough * 0.36, 0.0, 1.0)
 
-        dry_ridge = _mix(_c("#4E3A2A"), _c("#634F3C"), 0.72 * fbm_clump + 0.28 * fine_grit)
-        damp_soil = _mix(_c("#2B1E14"), _c("#3C2B1E"), 0.76 * fbm_macro + 0.24 * fine_grit)
+        dry_ridge = _mix(_c("#503C2B"), _c("#68533F"), 0.58 * fbm_clump + 0.42 * fine_grit)
+        damp_soil = _mix(_c("#2C1F15"), _c("#3E2D1F"), 0.65 * fbm_macro + 0.35 * fine_grit)
         rgb = _mix(dry_ridge, damp_soil, moisture)
-        rgb = _mix(rgb, _c("#22170F"), np.clip(moisture - 0.55, 0.0, 1.0) * 0.90)
+        rgb = _mix(rgb, _c("#75624D"), pebbles * 0.42)
+        rgb = _mix(rgb, _c("#241810"), np.clip(moisture - 0.55, 0.0, 1.0) * 0.85)
 
-        height = np.clip(0.64 + 0.16 * fbm_clump + 0.08 * fine_grit - 0.36 * moisture, 0.0, 1.0)
-        rough_map = np.clip(0.92 - 0.16 * moisture + 0.05 * fbm_clump, 0.74, 0.97)
-        norm_rgba = _height_to_normal_rgba(height, strength=2.2)
+        height = np.clip(0.62 + 0.16 * fbm_clump + 0.10 * fine_grit + 0.12 * pebbles - 0.34 * moisture, 0.0, 1.0)
+        rough_map = np.clip(0.93 - 0.14 * moisture + 0.04 * fbm_clump, 0.78, 0.97)
+        norm_rgba = _height_to_normal_rgba(height, strength=2.5)
 
     elif arch == "fortress_steel":
         # Weathered matte corrugated scrap-metal wall plates with ribs, welded seams, soot & warm rust
@@ -295,7 +298,7 @@ def _generate_env_archetype(arch, mat_name, base_hex, base_roughness):
 
 
 ENV_MAT_TEX_MAP = {
-    "Mat_Env_AsphaltCracked":  ("asphalt_cracked",  0.80, 0.20),
+    "Mat_Env_AsphaltCracked":  ("asphalt_cracked",  0.65, 0.18),
     "Mat_Env_SoilCracked":     ("soil_cracked",     0.82, 0.16),
     "Mat_Env_ConcreteCracked": ("concrete_cracked", 0.66, 0.18),
     "Mat_Env_ConcreteDark":    ("concrete_cracked", 0.68, 0.18),
@@ -314,7 +317,7 @@ ENV_MAT_TEX_MAP = {
     "Mat_Env_MedCross":        ("fabric_burlap",    0.36, 0.18),
     "Mat_Env_GrassDry":        ("grass_organic",    0.50, 0.20),
     "Mat_Env_GrassLush":       ("grass_organic",    0.50, 0.20),
-    "Mat_Env_MudWet":          ("mud_wet",          0.62, 0.20),
+    "Mat_Env_MudWet":          ("mud_wet",          0.65, 0.18),
     "Mat_Env_FortressSteel":   ("fortress_steel",   0.72, 0.30),
     "Mat_Env_BarbedWire":      ("fortress_steel",   0.68, 0.32),
     "Mat_Env_HiveFlesh":       ("hive_organic",     0.85, 0.32),
