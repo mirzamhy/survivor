@@ -26,7 +26,7 @@ const WEATHER_PRESETS = {
     topColor: 0x111a2c, midColor: 0x3f3136, horizonColor: 0x9b6246, groundColor: 0x221812,
     sunColor: 0xffb366, sunDir: [-0.62, 0.25, -0.74], sunSize: 0.055,
     cloudColor: 0x5c4742, cloudIntensity: 0.56,
-    fogColor: 0x4b3a32, fogDensity: 0.0195,
+    fogColor: 0x4b3a32, fogDensity: 0.0170,
     hemiSky: 0x6f89ad, hemiGround: 0x261b14, hemiInt: 0.62,
     keyColor: 0xffbc7d, keyPos: [-16, 12, 13], keyInt: 3.15,
     rimColor: 0x6ea0dc, rimPos: [14, 11, -12], rimInt: 0.85,
@@ -113,9 +113,9 @@ const DEATH_THEMES = {
 const MAX_DEATH_PUDDLES = 24;
 export const HUMAN_BASE_X = -5.25;
 export const ENEMY_STOP_X = -4.45;
-export const SURV_MAX_ADVANCE_X = 5.20;
-export const ENEMY_SPAWN_MIN_X = 6.60;
-export const ENEMY_SPAWN_MAX_X = 9.20;
+export const SURV_MAX_ADVANCE_X = 7.60;
+export const ENEMY_SPAWN_MIN_X = 11.20;
+export const ENEMY_SPAWN_MAX_X = 13.80;
 
 export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {}) {
   const getStageSize = () => ({
@@ -137,15 +137,15 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x4b3a32);
-  scene.fog = new THREE.FogExp2(0x4b3a32, 0.0195);
+  scene.fog = new THREE.FogExp2(0x4b3a32, 0.0170);
 
-  const camera = new THREE.PerspectiveCamera(58, initW / initH, 0.1, 220);
-  camera.position.set(-4.6, 9.8, 21.8);
+  const camera = new THREE.PerspectiveCamera(53, initW / initH, 0.1, 220);
+  camera.position.set(-11.4, 16.2, 0.45);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.target.set(-0.6, 1.1, -0.4);
+  controls.target.set(3.4, 0.2, -0.05);
   controls.maxPolarAngle = Math.PI * 0.485;
   controls.minDistance = 4.0;
   controls.maxDistance = 56.0;
@@ -161,14 +161,16 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
 
   const keyLight = new THREE.DirectionalLight(0xffbc7d, 3.15);
   keyLight.position.set(-16, 12, 13);
+  keyLight.target.position.set(3.0, 0, 0);
+  scene.add(keyLight.target);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 2;
-  keyLight.shadow.camera.far = 42;
-  keyLight.shadow.camera.left = -11;
-  keyLight.shadow.camera.right = 12;
-  keyLight.shadow.camera.top = 10;
-  keyLight.shadow.camera.bottom = -10;
+  keyLight.shadow.camera.far = 48;
+  keyLight.shadow.camera.left = -13;
+  keyLight.shadow.camera.right = 14;
+  keyLight.shadow.camera.top = 11;
+  keyLight.shadow.camera.bottom = -11;
   keyLight.shadow.bias = -0.0004;
   keyLight.shadow.normalBias = 0.025;
   scene.add(keyLight);
@@ -191,10 +193,14 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     combatFlash.timer = combatFlash.dur;
   }
 
-  // Consolidated Fortress Gate warm fire light (1 point light instead of 4 static point lights)
+  // Consolidated Fortress Gate fire light + Right-flank burning wreck fire light
   const fortressFireLight = new THREE.PointLight(0xff7722, 4.8, 11.0, 1.8);
-  fortressFireLight.position.set(-4.65, 1.85, 0.0);
+  fortressFireLight.position.set(-4.55, 1.85, 0.0);
   scene.add(fortressFireLight);
+
+  const midWreckFireLight = new THREE.PointLight(0xff6a1a, 3.6, 10.5, 1.8);
+  midWreckFireLight.position.set(2.6, 1.45, 3.35);
+  scene.add(midWreckFireLight);
 
   // Optional HDR Selective Bloom pipeline (default OFF for max sharpness & 60 FPS)
   const composerRT = new THREE.WebGLRenderTarget(initW, initH, {
@@ -445,23 +451,29 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   });
   const fireHaloMatS = fireHaloMatN.clone();
+  const fireHaloMatMidR = fireHaloMatN.clone();
 
   const fireHaloN = new THREE.Sprite(fireHaloMatN);
-  fireHaloN.position.set(-4.65, 1.25, -2.35);
+  fireHaloN.position.set(-4.55, 1.25, -2.35);
   fireHaloN.scale.set(2.1, 2.1, 1);
   atmosphereGroup.add(fireHaloN);
 
   const fireHaloS = new THREE.Sprite(fireHaloMatS);
-  fireHaloS.position.set(-4.65, 1.25, 2.35);
+  fireHaloS.position.set(-4.55, 1.25, 2.35);
   fireHaloS.scale.set(2.1, 2.1, 1);
   atmosphereGroup.add(fireHaloS);
 
-  // Police cruiser alternating siren halos aligned cleanly to (+3.3, 1.54, -4.3)
+  const fireHaloMidR = new THREE.Sprite(fireHaloMatMidR);
+  fireHaloMidR.position.set(2.60, 1.20, 3.35);
+  fireHaloMidR.scale.set(2.0, 2.0, 1);
+  atmosphereGroup.add(fireHaloMidR);
+
+  // Police cruiser alternating siren halos aligned cleanly to (+3.2, 1.54, -4.2)
   const policeHaloRed = new THREE.Sprite(new THREE.SpriteMaterial({
     map: softGlowTex, color: 0xff2820, transparent: true, opacity: 0.25,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   }));
-  policeHaloRed.position.set(3.25, 1.54, -4.04);
+  policeHaloRed.position.set(3.15, 1.54, -3.90);
   policeHaloRed.scale.setScalar(1.55);
   atmosphereGroup.add(policeHaloRed);
 
@@ -469,19 +481,19 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     map: softGlowTex, color: 0x2688ff, transparent: true, opacity: 0.25,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   }));
-  policeHaloBlue.position.set(3.40, 1.54, -4.56);
+  policeHaloBlue.position.set(3.30, 1.54, -4.40);
   policeHaloBlue.scale.setScalar(1.55);
   atmosphereGroup.add(policeHaloBlue);
 
-  // Watchtower Sweeping Searchlight Beam aligned to (-5.15, 4.95, -3.30)
+  // Watchtower Sweeping Searchlight Beam aligned to (-5.05, 4.95, -3.35)
   const searchlightPivot = new THREE.Group();
-  searchlightPivot.position.set(-5.15, 4.95, -3.30);
+  searchlightPivot.position.set(-5.05, 4.95, -3.35);
   atmosphereGroup.add(searchlightPivot);
 
   const beamGeo = new THREE.CylinderGeometry(0.18, 2.35, 12.5, 14, 1, true);
   beamGeo.translate(0, -6.25, 0);
   const beamMat = new THREE.MeshBasicMaterial({
-    map: coneGradTex, color: 0xfff0c2, transparent: true, opacity: 0.14,
+    map: coneGradTex, color: 0xfff0c2, transparent: true, opacity: 0.09,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
   });
   const searchBeamMesh = new THREE.Mesh(beamGeo, beamMat);
@@ -489,14 +501,14 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
   searchBeamMesh.rotation.x = 0.26;
   searchlightPivot.add(searchBeamMesh);
 
-  // Low-altitude moody fog/mist drifting across East zombie spawn avenue
+  // Low-altitude moody fog/mist drifting under the shattered highway overpass (East top)
   const roadMistMeta = [
-    { x: 4.0, y: 0.85, z: -1.8, sx: 6.2, sy: 2.8, op: 0.12, phase: 0.2 },
-    { x: 5.8, y: 1.05, z:  1.4, sx: 6.8, sy: 3.0, op: 0.14, phase: 1.4 },
-    { x: 7.4, y: 1.10, z: -0.6, sx: 7.2, sy: 3.2, op: 0.16, phase: 2.3 },
-    { x: 8.6, y: 1.25, z:  2.2, sx: 7.0, sy: 3.0, op: 0.14, phase: 3.5 },
-    { x: 6.2, y: 0.78, z: -2.6, sx: 6.4, sy: 2.6, op: 0.12, phase: 4.4 },
-    { x: 9.0, y: 1.35, z: -1.9, sx: 7.6, sy: 3.4, op: 0.15, phase: 5.2 },
+    { x:  9.5, y: 0.85, z: -1.6, sx: 6.2, sy: 2.8, op: 0.12, phase: 0.2 },
+    { x: 11.4, y: 1.05, z:  1.4, sx: 6.8, sy: 3.0, op: 0.14, phase: 1.4 },
+    { x: 12.8, y: 1.15, z: -0.4, sx: 7.4, sy: 3.2, op: 0.16, phase: 2.3 },
+    { x: 14.2, y: 1.25, z:  2.0, sx: 7.0, sy: 3.0, op: 0.14, phase: 3.5 },
+    { x: 10.8, y: 0.78, z: -2.4, sx: 6.4, sy: 2.6, op: 0.12, phase: 4.4 },
+    { x: 15.2, y: 1.35, z: -1.6, sx: 7.6, sy: 3.4, op: 0.15, phase: 5.2 },
   ].map((cfg) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({
       map: mistCloudTex, color: 0xaab8c8, transparent: true, opacity: cfg.op,
@@ -508,11 +520,11 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     return { sprite: sp, baseX: cfg.x, baseZ: cfg.z, baseOp: cfg.op, phase: cfg.phase };
   });
 
-  // Smoke plumes across Fortress Braziers + Wrecked Car
+  // Smoke plumes across Fortress Braziers + Mid-Right Burning Barrel
   const smokeEmitters = [
-    { x: -4.65, y: 1.35, z: -2.35 },
-    { x: -4.65, y: 1.35, z:  2.35 },
-    { x: -1.10, y: 0.90, z: -4.20 },
+    { x: -4.55, y: 1.35, z: -2.35 },
+    { x: -4.55, y: 1.35, z:  2.35 },
+    { x:  2.60, y: 1.35, z:  3.35 },
   ];
   const SMOKE_COUNT = 12;
   const smokePos = new Float32Array(SMOKE_COUNT * 3);
@@ -754,10 +766,10 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
 
   let nextUid = 1;
   let paused = false;
-  let camMode = 'diagonal';
+  let camMode = 'siege_lane';
   let zoomScale = 1.0;
-  const _desiredTarget = new THREE.Vector3(-0.6, 1.1, -0.4);
-  const _desiredBasePos = new THREE.Vector3(-4.6, 9.8, 21.8);
+  const _desiredTarget = new THREE.Vector3(3.4, 0.2, -0.05);
+  const _desiredBasePos = new THREE.Vector3(-11.4, 16.2, 0.45);
   const _desiredCamPos = new THREE.Vector3();
   let rageTimer = 0.0;
   let hordeRageTimer = 0.0;
@@ -1152,21 +1164,22 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     playClip(unit, unit.anims.aim || unit.anims.idle, false, 0.08, 1.0, true);
   }
 
+  const DEFENDER_SLOTS = [
+    [-3.2, -1.65],
+    [-3.2,  0.00],
+    [-3.2,  1.65],
+    [-2.3, -1.00],
+    [-2.3,  1.00],
+    [-3.7, -2.00],
+    [-3.7,  2.00],
+    [-2.0,  0.00],
+  ];
+
   function findSurvivorSlotPos() {
     const active = units.filter((u) => u.team === 'survivor' && !u.dead);
-    const slots = [
-      [-4.1,  0.0],
-      [-4.2, -1.2],
-      [-4.2,  1.2],
-      [-3.5, -0.7],
-      [-3.5,  0.7],
-      [-4.4, -2.0],
-      [-4.4,  2.0],
-      [-3.3, -1.8],
-    ];
-    let best = slots[active.length % slots.length];
+    let best = DEFENDER_SLOTS[active.length % DEFENDER_SLOTS.length];
     let bestMinDist = -1;
-    for (const [sx, sz] of slots) {
+    for (const [sx, sz] of DEFENDER_SLOTS) {
       let minD = 999;
       for (const a of active) {
         const d = Math.hypot(a.group.position.x - sx, a.group.position.z - sz);
@@ -1743,11 +1756,10 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     const rageMult = rageTimer > 0 ? 1.75 : 1.0;
     const rageDmgMult = rageTimer > 0 ? 1.25 : 1.0;
     const { target, dist } = nearestLivingOpponent(unit);
-    const hasFieldTarget = Boolean(target && target.group.position.x <= 10.5);
+    const hasFieldTarget = Boolean(target && target.group.position.x <= 14.5);
 
     if (!hasFieldTarget) {
-      const holdX = -3.65 + (unit.uid % 3) * 0.78;
-      const holdZ = ((unit.uid % 5) - 2) * 0.65;
+      const [holdX, holdZ] = DEFENDER_SLOTS[unit.uid % DEFENDER_SLOTS.length];
       const dir = new THREE.Vector3(holdX - unit.group.position.x, 0, holdZ - unit.group.position.z);
       const dHold = dir.length();
       if (dHold > 0.25) {
@@ -1926,8 +1938,8 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     for (let i = 0; i < 6; i++) {
       const targetUnit = aliveEnm.length > 0 ? aliveEnm[i % aliveEnm.length] : null;
       const tx = targetUnit
-        ? THREE.MathUtils.clamp(targetUnit.group.position.x + (Math.random() - 0.5) * 1.4, -2.5, 6.4)
-        : (-0.8 + i * 1.35);
+        ? THREE.MathUtils.clamp(targetUnit.group.position.x + (Math.random() - 0.5) * 1.4, -2.0, 11.5)
+        : (0.5 + i * 1.65);
       const tz = targetUnit
         ? THREE.MathUtils.clamp(targetUnit.group.position.z + (Math.random() - 0.5) * 1.2, -2.2, 2.2)
         : ((Math.random() - 0.5) * 3.4);
@@ -2045,7 +2057,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
             if (mt.roughnessMap && 'roughness' in mt) {
               mt.roughness = 1.0;
             }
-            if (mt.name === 'Mat_Env_MudWet') {
+            if (mt.name === 'Mat_Env_MudWet' || mt.name === 'Mat_Env_AsphaltCracked' || mt.name === 'Mat_Env_RoadStripe') {
               mt.metalness = 0.0;
               mt.envMapIntensity = 0.24;
             } else if (/Concrete|Brick|Plaster|Wood|Sandbag|Grass|Rust/.test(mt.name)) {
@@ -2241,8 +2253,10 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     const wPreset = WEATHER_PRESETS[activeWeatherId] || WEATHER_PRESETS.war_dusk;
     const fBase = wPreset.fireInt;
     fortressFireLight.intensity = fBase * (0.86 + 0.14 * Math.sin(tNow * 8.4));
+    midWreckFireLight.intensity = fBase * 0.76 * (0.86 + 0.14 * Math.cos(tNow * 9.2 + 0.8));
     fireHaloMatN.opacity = wPreset.fireHaloAlpha * (0.78 + 0.22 * Math.sin(tNow * 10.0));
     fireHaloMatS.opacity = wPreset.fireHaloAlpha * (0.78 + 0.22 * Math.cos(tNow * 10.4));
+    fireHaloMatMidR.opacity = wPreset.fireHaloAlpha * 0.86 * (0.78 + 0.22 * Math.sin(tNow * 9.6 + 1.1));
 
     const sirenWave = Math.sin(tNow * 6.4);
     const sirenPeak = (activeWeatherId === 'war_dusk' || activeWeatherId === 'storm_rain') ? 0.45 : 0.20;
@@ -2315,49 +2329,49 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     }
     partGeo.attributes.position.needsUpdate = true;
 
-    // Smart 9:16 Director Camera (Opsi 1 Diagonal, Opsi 2 Over-Fortress, Opsi 3 Wide/Topdown + Live Zoom)
+    // Smart 9:16 Director Camera (Opsi 1 Siege Lane default, Opsi 2 Diagonal 3/4, Opsi 3 Wide, Topdown + Live Zoom)
     if (manualOrbitPause <= 0) {
       const aliveSurvs = units.filter((u) => u.team === 'survivor' && !u.dead);
       const aliveEnms = units.filter((u) => u.team === 'enemy' && !u.dead);
       const hasBoss = aliveEnms.some((e) => e.isBoss);
-      let targetFov = 62;
+      let targetFov = 53;
       let trackLerp = 0.06;
 
       if (dramaticFocus && dramaticFocus.timer > 0) {
         dramaticFocus.timer -= rawDt;
-        const tx = THREE.MathUtils.clamp(dramaticFocus.targetPos.x, -4.6, 5.4);
-        _desiredTarget.set(tx, 1.35, dramaticFocus.targetPos.z * 0.35);
-        _desiredBasePos.set(tx - 0.6, 6.4, 15.2);
-        targetFov = 54;
+        const tx = THREE.MathUtils.clamp(dramaticFocus.targetPos.x, -3.5, 9.5);
+        _desiredTarget.set(tx, 1.1, dramaticFocus.targetPos.z * 0.30);
+        _desiredBasePos.set(tx - 7.4, 9.8, 1.2);
+        targetFov = 52;
         trackLerp = 0.09;
-      } else if (camMode === 'over_fortress') {
-        _desiredTarget.set(0.8, 1.0, -0.3);
-        _desiredBasePos.set(-10.2, 10.6, 8.8);
-        targetFov = 60;
+      } else if (camMode === 'diagonal') {
+        _desiredTarget.set(1.2, 1.0, -0.3);
+        _desiredBasePos.set(-5.2, 10.6, 22.8);
+        targetFov = 58;
       } else if (camMode === 'wide') {
-        _desiredTarget.set(-0.2, 1.1, -0.4);
-        _desiredBasePos.set(-0.4, 11.4, 25.4);
-        targetFov = 60;
+        _desiredTarget.set(3.2, 0.2, 0.0);
+        _desiredBasePos.set(-13.6, 19.6, 0.6);
+        targetFov = 56;
       } else if (camMode === 'topdown') {
-        _desiredTarget.set(-0.4, 0.4, -0.2);
-        _desiredBasePos.set(-0.4, 19.5, 14.5);
+        _desiredTarget.set(3.2, 0.0, 0.0);
+        _desiredBasePos.set(-2.2, 23.5, 0.3);
         targetFov = 54;
       } else if (camMode === 'fortress') {
-        _desiredTarget.set(-4.8, 1.5, -0.3);
-        _desiredBasePos.set(-3.4, 6.8, 16.5);
+        _desiredTarget.set(-2.0, 1.0, -0.2);
+        _desiredBasePos.set(-9.2, 9.6, 3.8);
         targetFov = 54;
       } else if (camMode === 'auto') {
-        const maxSurvX = aliveSurvs.length > 0 ? aliveSurvs.reduce((mx, u) => Math.max(mx, u.group.position.x), -4.2) : -3.4;
-        const minEnmX = aliveEnms.length > 0 ? aliveEnms.reduce((mn, u) => Math.min(mn, u.group.position.x), 4.5) : 3.0;
-        const frontX = THREE.MathUtils.clamp(0.5 * (maxSurvX + minEnmX), -3.0, 2.4);
-        _desiredTarget.set(frontX, 1.15, -0.4);
-        _desiredBasePos.set(frontX, hasBoss ? 10.4 : 9.4, hasBoss ? 23.6 : 21.8);
-        targetFov = 56;
+        const maxSurvX = aliveSurvs.length > 0 ? aliveSurvs.reduce((mx, u) => Math.max(mx, u.group.position.x), -3.5) : -2.8;
+        const minEnmX = aliveEnms.length > 0 ? aliveEnms.reduce((mn, u) => Math.min(mn, u.group.position.x), 8.5) : 6.0;
+        const frontX = THREE.MathUtils.clamp(0.5 * (maxSurvX + minEnmX), -1.5, 6.5);
+        _desiredTarget.set(frontX + 2.8, 0.2, -0.05);
+        _desiredBasePos.set(frontX - 11.4, hasBoss ? 17.4 : 16.2, 0.45);
+        targetFov = 53;
       } else {
-        // Default 'diagonal' (Opsi 1: Diagonal 3/4)
-        _desiredTarget.set(-0.6, 1.1, -0.4);
-        _desiredBasePos.set(-4.6, 9.8, 21.8);
-        targetFov = 58;
+        // Default 'siege_lane' (Opsi 1: Vertical Over-the-Fortress Lane View, central pushed forward)
+        _desiredTarget.set(3.4, 0.2, -0.05);
+        _desiredBasePos.set(-11.4, 16.2, 0.45);
+        targetFov = 53;
       }
 
       _desiredCamPos.copy(_desiredBasePos).sub(_desiredTarget).multiplyScalar(zoomScale).add(_desiredTarget);

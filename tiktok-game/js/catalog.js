@@ -1,6 +1,6 @@
 // Canonical asset catalog, upgrade tiers, TikTok gift economy, and mock stream templates
 
-export const ASSET_VER = '?v=14';
+export const ASSET_VER = '?v=15';
 
 export const ENV_PATHS = {
   warBattlefield: '../output/environment/battlefield_fortress_war.glb',
