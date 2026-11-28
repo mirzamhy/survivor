@@ -199,6 +199,63 @@ export function createAudioEngine() {
       }
     },
 
+    playLaserLockOn() {
+      const c = activeCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      playTone(c, t, 0.065, 'square', 960, 1480, 0.14);
+      playTone(c, t + 0.085, 0.075, 'square', 1120, 1760, 0.16);
+    },
+
+    playMissileLaunch() {
+      const c = activeCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      playTone(c, t, 0.18, 'triangle', 150, 48, 0.26);
+      playNoise(c, t, 0.26, 'bandpass', 450, 1900, 1.1, 0.30);
+    },
+
+    playMissileImpact() {
+      const c = activeCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      playTone(c, t, 0.38, 'sine', 125, 26, 0.52);
+      playNoise(c, t, 0.42, 'lowpass', 820, 90, 0.75, 0.48);
+    },
+
+    playOrbitalLaserCharge() {
+      const c = activeCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      playTone(c, t, 0.62, 'sawtooth', 210, 1320, 0.24);
+      playTone(c, t, 0.62, 'triangle', 420, 1980, 0.20);
+    },
+
+    playOrbitalLaserSweep() {
+      const c = activeCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      playTone(c, t, 1.70, 'sawtooth', 108, 78, 0.34);
+      playTone(c, t, 1.70, 'triangle', 220, 150, 0.26);
+      playNoise(c, t, 1.65, 'bandpass', 1400, 600, 1.4, 0.28);
+    },
+
+    playSentryShot() {
+      const c = activeCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      playNoise(c, t, 0.045, 'bandpass', 2100, 780, 1.2, 0.22);
+      playTone(c, t, 0.04, 'triangle', 210, 75, 0.14);
+    },
+
+    playSniperCrack() {
+      const c = activeCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      playNoise(c, t, 0.14, 'bandpass', 2800, 360, 0.9, 0.46);
+      playTone(c, t, 0.16, 'sine', 190, 45, 0.38);
+    },
+
     playBossHorn() {
       const c = activeCtx();
       if (!c) return;

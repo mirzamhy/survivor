@@ -365,7 +365,7 @@ async function handleGiftEvent(evt) {
   state.roundCoins += coins;
 
   // Sultan gifts (500/1K) already unleash their own Airstrike/Boss; process goal modulo synchronously before any await
-  const goalDelta = Math.min(GOAL_TARGET - 1, coins);
+  const goalDelta = gMeta.coins >= 500 ? 0 : Math.min(GOAL_TARGET - 1, coins);
   let triggeredDefendGoal = false;
   let triggeredSabotageGoal = false;
   if (gMeta.faction === 'defend') {
@@ -481,10 +481,33 @@ async function handleGiftEvent(evt) {
       break;
     }
 
+    case 'sentry_turret': {
+      engine.deploySentryTurret(evt.user, 22.0);
+      healBase(Math.round(state.humanBaseMaxHp * 0.06 * Math.min(2, rep)));
+      break;
+    }
+
+    case 'bio_mortar': {
+      engine.triggerBioMortar(evt.user);
+      for (let i = 0; i < 2; i++) {
+        if (countLiving('enemy') < MAX_ENEMIES + 2) {
+          await engine.spawnEnemy({ specId: 'zombie_bloater_boomer', level: 5, waveMult });
+        }
+      }
+      break;
+    }
+
     case 'money_gun': {
       await spawnOrPromoteHero({ user: evt.user, minLevel: 8, upgradeBy: 8, isVip: true, isSultan: true });
       engine.triggerAirstrike(evt.user);
       healBase(Math.round(state.humanBaseMaxHp * 0.20));
+      break;
+    }
+
+    case 'orbital_laser': {
+      engine.triggerOrbitalLaser(evt.user);
+      engine.triggerRageAura(8.0);
+      healBase(Math.round(state.humanBaseMaxHp * 0.25));
       break;
     }
 
@@ -831,6 +854,8 @@ function refreshHUD() {
 
   const buffs = [];
   if (stats.rageActive) buffs.push('<span class="buff-pill fire">🔥 FRENZY 2x</span>');
+  if (stats.activeSentries > 0) buffs.push(`<span class="buff-pill shield">🤖 SENTRY x${stats.activeSentries}</span>`);
+  if (stats.orbitalLaserActive) buffs.push('<span class="buff-pill fire">⚡ LASER ORBITAL</span>');
   if (stats.hordeRageActive) buffs.push('<span class="buff-pill storm">☠️ HORDE SPEED</span>');
   if (stats.shieldActive) buffs.push('<span class="buff-pill shield">🛡️ PERISAI</span>');
   if (stats.stormActive) buffs.push('<span class="buff-pill storm">⛈️ BADAI ZOMBIE</span>');
@@ -1001,6 +1026,12 @@ if (btnConnectWs) {
 
 window.__GAME_DEBUG__ = {
   getDiagnostics: () => engine.getDiagnostics(),
+  triggerAirstrike: (user = 'SultanQA') => engine.triggerAirstrike(user),
+  triggerOrbitalLaser: (user = 'SultanQA') => engine.triggerOrbitalLaser(user),
+  deploySentryTurret: (user = 'SultanQA') => engine.deploySentryTurret(user, 22.0),
+  triggerBioMortar: (user = 'TrollQA') => engine.triggerBioMortar(user),
+  spawnSniperDemo: () => engine.spawnSurvivor({ specId: 'jake_male', ownerName: 'Marksman-QA', level: 7, isVip: true }),
+  setCameraMode: (mode) => engine.setCameraMode(mode),
   getState: () => ({
     roundNumber: state.roundNumber,
     phase: state.phase,

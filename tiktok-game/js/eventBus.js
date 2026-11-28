@@ -321,26 +321,32 @@ export class MockTikTokStream {
     const roll = Math.random();
 
     if (isDefend) {
-      if (roll < 0.46) {
+      if (roll < 0.43) {
         this.bus.emitGift({ user, giftId: 'rose', repeatCount: 1 + (Math.random() < 0.3 ? 2 : 0) });
-      } else if (roll < 0.72) {
+      } else if (roll < 0.67) {
         this.bus.emitGift({ user, giftId: 'finger_heart', repeatCount: 1 });
-      } else if (roll < 0.90) {
+      } else if (roll < 0.84) {
         this.bus.emitGift({ user, giftId: 'doughnut', repeatCount: 1 });
-      } else if (roll < 0.98) {
+      } else if (roll < 0.91) {
         this.bus.emitGift({ user, giftId: 'corgi_supply', repeatCount: 1 });
-      } else {
+      } else if (roll < 0.965) {
+        this.bus.emitGift({ user, giftId: 'sentry_turret', repeatCount: 1 });
+      } else if (roll < 0.988) {
         this.bus.emitGift({ user, giftId: 'money_gun', repeatCount: 1 });
+      } else {
+        this.bus.emitGift({ user, giftId: 'orbital_laser', repeatCount: 1 });
       }
     } else {
-      if (roll < 0.46) {
+      if (roll < 0.43) {
         this.bus.emitGift({ user, giftId: 'ice_cream', repeatCount: 1 + (Math.random() < 0.3 ? 2 : 0) });
-      } else if (roll < 0.72) {
+      } else if (roll < 0.67) {
         this.bus.emitGift({ user, giftId: 'gg_troll', repeatCount: 1 });
-      } else if (roll < 0.90) {
+      } else if (roll < 0.85) {
         this.bus.emitGift({ user, giftId: 'cap_horde', repeatCount: 1 });
-      } else if (roll < 0.98) {
+      } else if (roll < 0.93) {
         this.bus.emitGift({ user, giftId: 'storm_curse', repeatCount: 1 });
+      } else if (roll < 0.98) {
+        this.bus.emitGift({ user, giftId: 'bio_mortar', repeatCount: 1 });
       } else {
         this.bus.emitGift({ user, giftId: 'galaxy_boss', repeatCount: 1 });
       }
@@ -386,13 +392,16 @@ export class MockTikTokStream {
         this.bus.emitGift({ user: 'SultanJakarta', giftId: 'money_gun', repeatCount: 1 });
       });
     } else if (id === 'sultan_clash') {
-      this.bus.emitChat({ user: 'SultanJakarta', message: 'SULTAN SHOWTIME!' });
-      this.bus.emitGift({ user: 'SultanJakarta', giftId: 'doughnut', repeatCount: 1 });
+      this.bus.emitChat({ user: 'SultanJakarta', message: 'SULTAN SHOWTIME! SENTRY + RUDAL + LASER!' });
+      this.bus.emitGift({ user: 'SultanJakarta', giftId: 'sentry_turret', repeatCount: 1 });
       after(700, () => {
         this.bus.emitGift({ user: 'TuanMuda77', giftId: 'galaxy_boss', repeatCount: 1 });
       });
-      after(2200, () => {
+      after(1900, () => {
         this.bus.emitGift({ user: 'SultanJakarta', giftId: 'money_gun', repeatCount: 1 });
+      });
+      after(3600, () => {
+        this.bus.emitGift({ user: 'SultanJakarta', giftId: 'orbital_laser', repeatCount: 1 });
       });
     }
   }

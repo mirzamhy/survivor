@@ -806,6 +806,126 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
   const chunkGeo = new THREE.IcosahedronGeometry(0.065, 0);
   const dustRingGeo = new THREE.RingGeometry(0.30, 0.52, 24);
 
+  // Shared superweapon, laser, missile & sentry geometries (zero per-shot allocations)
+  const tracerGeo = new THREE.CylinderGeometry(0.032, 0.020, 0.48, 6);
+  const sniperTracerGeo = new THREE.CylinderGeometry(0.044, 0.024, 1.45, 6);
+  const unitBeamGeo = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 10, 1, true);
+  const reticleOuterGeo = new THREE.RingGeometry(0.92, 1.00, 24);
+  const reticleInnerGeo = new THREE.RingGeometry(0.36, 0.43, 16);
+  const missileNoseGeo = new THREE.ConeGeometry(0.11, 0.34, 8);
+  const missileBodyGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.78, 8);
+  const missileFinGeo = new THREE.BoxGeometry(0.38, 0.24, 0.024);
+  const missileFlameGeo = new THREE.ConeGeometry(0.095, 0.46, 6);
+  const laserDotGeo = new THREE.SphereGeometry(0.058, 6, 6);
+  const sentryBaseGeo = new THREE.CylinderGeometry(0.16, 0.28, 0.32, 6);
+  const sentryHeadGeo = new THREE.BoxGeometry(0.44, 0.22, 0.26);
+  const sentryBarrelGeo = new THREE.CylinderGeometry(0.028, 0.032, 0.56, 6);
+  const sentryOpticGeo = new THREE.BoxGeometry(0.08, 0.06, 0.14);
+  const bioGlobGeo = new THREE.IcosahedronGeometry(0.22, 1);
+
+  const missileBodyMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.65 });
+  const missileNoseMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.38, metalness: 0.25, emissive: 0x7f1d1d, emissiveIntensity: 0.35 });
+  const missileFinMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.45 });
+  const missileFlameMat = new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+  const sentryMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.65 });
+  const sentryTrimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.75 });
+  const sentryOpticMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  const scorchCraterTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    g.addColorStop(0.0, 'rgba(18,14,12,0.96)');
+    g.addColorStop(0.45, 'rgba(28,22,18,0.84)');
+    g.addColorStop(0.75, 'rgba(42,32,24,0.42)');
+    g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(64, 64, 62, 0, Math.PI * 2);
+    ctx.fill();
+    // Subtle jagged blast rays
+    ctx.strokeStyle = 'rgba(15,12,10,0.55)';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.2;
+      ctx.beginPath();
+      ctx.moveTo(64 + Math.cos(a) * 18, 64 + Math.sin(a) * 18);
+      ctx.lineTo(64 + Math.cos(a) * 56, 64 + Math.sin(a) * 56);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+
+  const WATCHTOWER_LASER_ORIGIN = new THREE.Vector3(-6.15, 4.95, -3.25);
+  const SENTRY_SLOTS = [
+    new THREE.Vector3(-4.25, 0.68, -2.15),
+    new THREE.Vector3(-4.25, 0.68,  2.15),
+  ];
+  const activeSentries = [];
+  let orbitalLaserActive = false;
+  const MAX_SCORCH_DECALS = 14;
+
+  const _upAxis = new THREE.Vector3(0, 1, 0);
+  const _beamDir = new THREE.Vector3();
+  const _beamMid = new THREE.Vector3();
+  const _bezP = new THREE.Vector3();
+  const _bezT = new THREE.Vector3();
+
+  function orientBeamBetween(mesh, pA, pB, radius) {
+    _beamDir.subVectors(pB, pA);
+    const len = _beamDir.length();
+    if (len < 1e-4) {
+      mesh.visible = false;
+      return;
+    }
+    mesh.visible = true;
+    _beamDir.multiplyScalar(1 / len);
+    _beamMid.addVectors(pA, pB).multiplyScalar(0.5);
+    mesh.position.copy(_beamMid);
+    mesh.quaternion.setFromUnitVectors(_upAxis, _beamDir);
+    mesh.scale.set(radius, len, radius);
+  }
+
+  function evalQuadBezier(outPos, outTan, p0, p1, p2, u) {
+    const inv = 1 - u;
+    const a = inv * inv;
+    const b = 2 * inv * u;
+    const c = u * u;
+    outPos.set(
+      a * p0.x + b * p1.x + c * p2.x,
+      a * p0.y + b * p1.y + c * p2.y,
+      a * p0.z + b * p1.z + c * p2.z,
+    );
+    if (outTan) {
+      outTan.set(
+        2 * inv * (p1.x - p0.x) + 2 * u * (p2.x - p1.x),
+        2 * inv * (p1.y - p0.y) + 2 * u * (p2.y - p1.y),
+        2 * inv * (p1.z - p0.z) + 2 * u * (p2.z - p1.z),
+      );
+    }
+  }
+
+  function buildMissileGroup() {
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(missileBodyGeo, missileBodyMat);
+    const nose = new THREE.Mesh(missileNoseGeo, missileNoseMat);
+    nose.position.y = 0.56;
+    const finA = new THREE.Mesh(missileFinGeo, missileFinMat);
+    finA.position.y = -0.30;
+    const finB = new THREE.Mesh(missileFinGeo, missileFinMat);
+    finB.position.y = -0.30;
+    finB.rotation.y = Math.PI * 0.5;
+    const flame = new THREE.Mesh(missileFlameGeo, missileFlameMat);
+    flame.position.y = -0.60;
+    flame.rotation.x = Math.PI;
+    grp.add(body, nose, finA, finB, flame);
+    grp.userData.flame = flame;
+    return grp;
+  }
+
   function pickSurvivorClips(weaponId, availableClips) {
     const w = WEAPONS[weaponId] || WEAPONS.m4;
     const has = (name) => Boolean(availableClips[name]);
@@ -967,6 +1087,13 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       for (const entry of unit.corpseMats) entry.mat.dispose();
       unit.corpseMats = null;
     }
+    if (unit.sniperLaser) {
+      scene.remove(unit.sniperLaser.beam);
+      scene.remove(unit.sniperLaser.dot);
+      unit.sniperLaser.beamMat.dispose();
+      unit.sniperLaser.dotMat.dispose();
+      unit.sniperLaser = null;
+    }
     if (unit.shadow) unit.shadow.mat.dispose();
     if (unit.tierRingMat) unit.tierRingMat.dispose();
     if (unit.hudEl) unit.hudEl.remove();
@@ -982,6 +1109,10 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     for (const d of deathDecals) {
       scene.remove(d.mesh);
       d.mesh.material.dispose();
+      if (d.coreMesh) {
+        scene.remove(d.coreMesh);
+        d.coreMat.dispose();
+      }
     }
     deathDecals.length = 0;
     pendingDeathImpacts.length = 0;
@@ -1064,7 +1195,59 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     }
   }
 
-  function spawnProjectile(fromPos, toPos, colorHex, speed = 24.0, onImpact = null) {
+  function spawnScorchDecal(x, z, radius = 2.1, hotGlowColor = 0xff6a1a, life = 12.0) {
+    let scorchCount = 0;
+    for (const d of deathDecals) {
+      if (d.kind === 'scorch') scorchCount++;
+    }
+    if (scorchCount >= MAX_SCORCH_DECALS) {
+      const idx = deathDecals.findIndex((d) => d.kind === 'scorch');
+      if (idx !== -1) {
+        const old = deathDecals[idx];
+        scene.remove(old.mesh);
+        old.mesh.material.dispose();
+        if (old.coreMesh) {
+          scene.remove(old.coreMesh);
+          old.coreMat.dispose();
+        }
+        deathDecals.splice(idx, 1);
+      }
+    }
+
+    const sootMat = new THREE.MeshStandardMaterial({
+      map: scorchCraterTex, color: 0xffffff, transparent: true, opacity: 0.88,
+      roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const sootMesh = new THREE.Mesh(contactShadowGeo, sootMat);
+    sootMesh.rotation.set(-Math.PI / 2, Math.random() * Math.PI * 2, 0);
+    sootMesh.position.set(x, 0.011, z);
+    sootMesh.scale.setScalar(radius * 2.0);
+    sootMesh.receiveShadow = true;
+    scene.add(sootMesh);
+
+    let coreMesh = null;
+    let coreMat = null;
+    if (hotGlowColor !== null) {
+      coreMat = new THREE.MeshBasicMaterial({
+        map: softGlowTex, color: hotGlowColor, transparent: true, opacity: 0.68,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      });
+      coreMesh = new THREE.Mesh(contactShadowGeo, coreMat);
+      coreMesh.rotation.x = -Math.PI / 2;
+      coreMesh.position.set(x, 0.015, z);
+      coreMesh.scale.setScalar(radius * 1.15);
+      scene.add(coreMesh);
+    }
+
+    deathDecals.push({
+      kind: 'scorch', mesh: sootMesh, coreMesh, coreMat,
+      age: 0, maxLife: life, hotDur: 1.75, baseOpacity: 0.88,
+    });
+  }
+
+  function spawnProjectile(fromPos, toPos, colorHex, speed = 24.0, onImpact = null, isSniper = false) {
     const dir = new THREE.Vector3().subVectors(toPos, fromPos);
     const dist = dir.length();
     if (dist < 0.05) {
@@ -1073,14 +1256,14 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     }
     dir.normalize();
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.020, 0.48, 6),
+      isSniper ? sniperTracerGeo : tracerGeo,
       new THREE.MeshBasicMaterial({ color: colorHex })
     );
     mesh.position.copy(fromPos);
     mesh.lookAt(toPos);
     mesh.rotateX(Math.PI * 0.5);
     scene.add(mesh);
-    activeProjectiles.push({ mesh, dir, speed, distLeft: dist, onImpact });
+    activeProjectiles.push({ mesh, dir, speed, distLeft: dist, onImpact, sharedGeo: true });
   }
 
   function spawnDeathEffect(target, attacker) {
@@ -1493,7 +1676,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     return unit.group.position.clone().add(new THREE.Vector3(0, unit.height * 0.65, 0)).addScaledVector(fwd, 0.45);
   }
 
-  function applyDamage(target, amount, attacker, pushImpulse = 0.0, showText = true) {
+  function applyDamage(target, amount, attacker, pushImpulse = 0.0, showText = true, knockbackOrigin = null) {
     if (!target || target.dead) return;
     let dmg = Math.round(amount * (finalWaveActive ? 1.25 : 1.0));
     if (target.team === 'survivor' && squadShieldTimer > 0) {
@@ -1508,8 +1691,9 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     }
     spawnTimedVfx(VFX_PATHS.blood, hitPos, new THREE.Vector3(0, 1, 0), { groundFlat: true, scale: 0.85, life: 0.26 });
 
-    if (pushImpulse > 0 && attacker) {
-      const kb = new THREE.Vector3().subVectors(target.group.position, attacker.group.position).setY(0);
+    const kbSrc = knockbackOrigin || (attacker ? attacker.group.position : null);
+    if (pushImpulse > 0 && kbSrc) {
+      const kb = new THREE.Vector3().subVectors(target.group.position, kbSrc).setY(0);
       if (kb.lengthSq() > 1e-5) {
         kb.normalize();
         const massFactor = (target.maxHp > 400 || target.isBoss) ? 0.25 : 1.0;
@@ -1596,6 +1780,33 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     unit.group.quaternion.slerp(_turnDummy.quaternion, Math.min(1.0, dt * 11.0));
   }
 
+  function ensureSniperLaser(unit) {
+    if (unit.sniperLaser) return unit.sniperLaser;
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xff2424, transparent: true, opacity: 0.82,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const beam = new THREE.Mesh(unitBeamGeo, beamMat);
+    beam.visible = false;
+    scene.add(beam);
+
+    const dotMat = new THREE.MeshBasicMaterial({
+      color: 0xff5252, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const dot = new THREE.Mesh(laserDotGeo, dotMat);
+    dot.visible = false;
+    scene.add(dot);
+    unit.sniperLaser = { beam, beamMat, dot, dotMat };
+    return unit.sniperLaser;
+  }
+
+  function hideSniperLaser(unit) {
+    if (!unit.sniperLaser) return;
+    unit.sniperLaser.beam.visible = false;
+    unit.sniperLaser.dot.visible = false;
+  }
+
   function updateUnitAI(unit, dt) {
     unit.mixer.update(dt);
 
@@ -1624,6 +1835,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     }
 
     if (unit.dead) {
+      hideSniperLaser(unit);
       if (dt > 0) {
         unit.deadTimer += dt;
         const t = Math.min(1.0, unit.deadTimer / 1.35);
@@ -1759,6 +1971,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     const hasFieldTarget = Boolean(target && target.group.position.x <= 14.5);
 
     if (!hasFieldTarget) {
+      hideSniperLaser(unit);
       const [holdX, holdZ] = DEFENDER_SLOTS[unit.uid % DEFENDER_SLOTS.length];
       const dir = new THREE.Vector3(holdX - unit.group.position.x, 0, holdZ - unit.group.position.z);
       const dHold = dir.length();
@@ -1784,7 +1997,26 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     if (dir.lengthSq() > 1e-6) dir.normalize();
 
     const canAdvanceFurther = unit.group.position.x < SURV_MAX_ADVANCE_X - 0.15 || goalPos.x < unit.group.position.x;
+    const showSniperSight = (
+      unit.weaponId === 'sniper'
+      && target && !target.dead
+      && dist <= unit.range
+      && unit.cooldown > 0.01
+      && unit.cooldown <= 0.42
+    );
+    if (showSniperSight) {
+      const ls = ensureSniperLaser(unit);
+      const muzPos = getMuzzleWorldPos(unit);
+      const aimPt = _tmpVec.set(target.group.position.x, target.height * 0.58, target.group.position.z);
+      orientBeamBetween(ls.beam, muzPos, aimPt, 0.011);
+      ls.dot.position.copy(aimPt);
+      ls.dot.visible = true;
+    } else {
+      hideSniperLaser(unit);
+    }
+
     if (dist > unit.range && canAdvanceFurther) {
+      hideSniperLaser(unit);
       const isSprint = (dist > unit.range + 2.4) && Boolean(unit.anims.run);
       const moveSpd = isSprint ? 3.05 : 2.15;
       const moveClip = isSprint ? unit.anims.run : unit.anims.walk;
@@ -1795,6 +2027,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       unit.group.position.addScaledVector(dir, moveSpd * dt);
       playClip(unit, moveClip, false, 0.14, clipScale);
     } else if (dist <= unit.range && unit.cooldown <= 0) {
+      hideSniperLaser(unit);
       const aimDir = new THREE.Vector3(target.group.position.x - unit.group.position.x, 0, target.group.position.z - unit.group.position.z);
       if (aimDir.lengthSq() > 1e-6) aimDir.normalize();
       lookAtDir(unit, aimDir, dt);
@@ -1820,13 +2053,31 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
         };
       } else {
         const aimPt = target.group.position.clone().add(new THREE.Vector3(0, target.height * 0.55, 0));
-        spawnTimedVfx(`../output/vfx/vfx_${unit.vfxId}.glb`, muz, aimDir, { groundFlat: false, scale: 1.0, life: 0.16 });
-        triggerFlashLight(muz, unit.weaponClass === 'bow' ? 0xf87171 : 0xffcc66, unit.weaponClass === 'bow' ? 2.2 : 5.2, 0.06);
-        audio.playGun(unit.weaponClass);
-        const pColor = unit.weaponClass === 'bow' ? 0xf87171 : (rageTimer > 0 ? 0xfacc15 : 0xffe680);
-        spawnProjectile(muz, aimPt, pColor, unit.weaponClass === 'bow' ? 21.0 : 34.0, () => {
-          applyDamage(target, finalDmg, unit, unit.weaponClass === 'bow' ? 0.9 : 0.4);
-        });
+        const isSniper = unit.weaponId === 'sniper';
+        spawnTimedVfx(`../output/vfx/vfx_${unit.vfxId}.glb`, muz, aimDir, { groundFlat: false, scale: isSniper ? 1.25 : 1.0, life: 0.16 });
+        triggerFlashLight(muz, isSniper ? 0x38bdf8 : (unit.weaponClass === 'bow' ? 0xf87171 : 0xffcc66), isSniper ? 7.0 : (unit.weaponClass === 'bow' ? 2.2 : 5.2), 0.06);
+        if (isSniper) audio.playSniperCrack();
+        else audio.playGun(unit.weaponClass);
+        const pColor = isSniper ? 0x7dd3fc : (unit.weaponClass === 'bow' ? 0xf87171 : (rageTimer > 0 ? 0xfacc15 : 0xffe680));
+        const shotDir2d = aimDir.clone();
+        spawnProjectile(muz, aimPt, pColor, isSniper ? 48.0 : (unit.weaponClass === 'bow' ? 21.0 : 34.0), () => {
+          applyDamage(target, finalDmg, unit, isSniper ? 1.8 : (unit.weaponClass === 'bow' ? 0.9 : 0.4));
+          if (isSniper) {
+            let pierced = 0;
+            for (const other of units) {
+              if (pierced >= 2) break;
+              if (other === target || other.dead || other.team !== 'enemy') continue;
+              const ox = other.group.position.x - target.group.position.x;
+              const oz = other.group.position.z - target.group.position.z;
+              const along = ox * shotDir2d.x + oz * shotDir2d.z;
+              const perp = Math.abs(ox * -shotDir2d.z + oz * shotDir2d.x);
+              if (along > 0.1 && along <= 5.5 && perp <= 1.15) {
+                applyDamage(other, Math.round(finalDmg * 0.65), unit, 1.1);
+                pierced++;
+              }
+            }
+          }
+        }, isSniper);
       }
     } else {
       lookAtDir(unit, new THREE.Vector3(1, 0, 0), dt);
@@ -1930,73 +2181,437 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       applyWeatherPreset(baseWeatherId, false);
     }
 
-    audio.playAirstrike();
-    triggerDramaticFocus(new THREE.Vector3(1.6, 1.0, 0), 1.35, 0.40);
+    audio.playLaserLockOn();
+    triggerDramaticFocus(new THREE.Vector3(2.2, 1.0, 0), 1.45, 0.44);
 
     const aliveEnm = units.filter((u) => u.team === 'enemy' && !u.dead);
     const strikes = [];
     for (let i = 0; i < 6; i++) {
       const targetUnit = aliveEnm.length > 0 ? aliveEnm[i % aliveEnm.length] : null;
+      const ox = (Math.random() - 0.5) * 1.1;
+      const oz = (Math.random() - 0.5) * 0.9;
       const tx = targetUnit
-        ? THREE.MathUtils.clamp(targetUnit.group.position.x + (Math.random() - 0.5) * 1.4, -2.0, 11.5)
-        : (0.5 + i * 1.65);
+        ? THREE.MathUtils.clamp(targetUnit.group.position.x + ox, -2.0, 11.5)
+        : (0.4 + i * 1.75);
       const tz = targetUnit
-        ? THREE.MathUtils.clamp(targetUnit.group.position.z + (Math.random() - 0.5) * 1.2, -2.2, 2.2)
+        ? THREE.MathUtils.clamp(targetUnit.group.position.z + oz, -2.2, 2.2)
         : ((Math.random() - 0.5) * 3.4);
-      strikes.push({ x: tx, z: tz, delay: 0.14 + i * 0.16 });
+      strikes.push({ x: tx, z: tz, ox, oz, targetUnit, delay: 0.06 + i * 0.19, idx: i });
     }
 
+    const LOCK_DUR = 0.44;
+    const FLIGHT_DUR = 0.62;
+
     for (const st of strikes) {
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0xff3b30, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false,
+      const retMatOuter = new THREE.MeshBasicMaterial({
+        color: 0xff3b30, side: THREE.DoubleSide, transparent: true, opacity: 0.74, depthWrite: false,
       });
-      const ring = new THREE.Mesh(dustRingGeo, ringMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(st.x, 0.03, st.z);
-      ring.scale.setScalar(2.4);
-      scene.add(ring);
+      const retMatInner = new THREE.MeshBasicMaterial({
+        color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.82, depthWrite: false,
+      });
+      const retOuter = new THREE.Mesh(reticleOuterGeo, retMatOuter);
+      retOuter.rotation.x = -Math.PI / 2;
+      retOuter.position.set(st.x, 0.032, st.z);
+      retOuter.scale.setScalar(1.35);
+      retOuter.visible = false;
+      scene.add(retOuter);
 
-      const rocketMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
-      const rocket = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.18, 1.2, 8), rocketMat);
-      rocket.position.set(st.x, 18.0, st.z);
-      scene.add(rocket);
+      const retInner = new THREE.Mesh(reticleInnerGeo, retMatInner);
+      retInner.rotation.x = -Math.PI / 2;
+      retInner.position.set(st.x, 0.036, st.z);
+      retInner.scale.setScalar(1.1);
+      retInner.visible = false;
+      scene.add(retInner);
 
+      const laserMat = new THREE.MeshBasicMaterial({
+        color: 0xff2a24, transparent: true, opacity: 0.78,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      const laserBeam = new THREE.Mesh(unitBeamGeo, laserMat);
+      laserBeam.visible = false;
+      scene.add(laserBeam);
+
+      const missile = buildMissileGroup();
+      missile.visible = false;
+      scene.add(missile);
+
+      const p0 = new THREE.Vector3(-11.2, 12.8 + (st.idx % 3) * 1.1, st.z * 0.45 + (st.idx % 2 ? -1.8 : 1.8));
+      const p1 = new THREE.Vector3(-1.4 + st.x * 0.32, 11.2 + (st.idx % 2) * 1.4, st.z * 0.68);
+      const p2 = new THREE.Vector3(st.x, 0.14, st.z);
+      const lockAim = new THREE.Vector3(st.x, 0.08, st.z);
+
+      let launched = false;
       let detonated = false;
+      let trailCooldown = 0;
+
       transientProps.push({
-        mesh: rocket, age: 0, maxAge: st.delay + 0.95,
+        mesh: missile, age: 0, maxAge: st.delay + LOCK_DUR + FLIGHT_DUR + 0.55,
         onUpdate(t, dt, rawElapsed) {
-          if (rawElapsed < st.delay) {
-            ring.scale.setScalar(2.2 + 0.4 * Math.sin(rawElapsed * 22));
+          const localT = rawElapsed - st.delay;
+          if (localT < 0) return;
+
+          // Mild homing update before dive commit (u < 0.62)
+          const flightElapsed = localT - LOCK_DUR;
+          if (st.targetUnit && !st.targetUnit.dead && flightElapsed < FLIGHT_DUR * 0.62) {
+            p2.x = THREE.MathUtils.clamp(st.targetUnit.group.position.x + st.ox * 0.5, -2.0, 11.8);
+            p2.z = THREE.MathUtils.clamp(st.targetUnit.group.position.z + st.oz * 0.5, -2.3, 2.3);
+            lockAim.set(p2.x, 0.08, p2.z);
+          }
+
+          if (localT < LOCK_DUR) {
+            const lk = localT / LOCK_DUR;
+            retOuter.visible = true;
+            retInner.visible = true;
+            laserBeam.visible = true;
+            retOuter.position.set(p2.x, 0.032, p2.z);
+            retInner.position.set(p2.x, 0.036, p2.z);
+            const shrink = THREE.MathUtils.lerp(1.42, 0.78, lk);
+            retOuter.scale.setScalar(shrink);
+            retOuter.rotation.z += dt * 4.2;
+            retInner.scale.setScalar(shrink * (0.85 + 0.15 * Math.sin(rawElapsed * 28)));
+            orientBeamBetween(laserBeam, WATCHTOWER_LASER_ORIGIN, lockAim, 0.022 + 0.010 * Math.sin(rawElapsed * 32));
             return;
           }
-          if (!detonated) {
-            rocket.position.y -= 36.0 * dt;
-            if (rocket.position.y <= 0.15) {
-              detonated = true;
-              rocket.visible = false;
-              ring.visible = false;
-              const hitPos = new THREE.Vector3(st.x, 0.25, st.z);
-              spawnExpandingRing(hitPos, 0xff7b1c, 0.6, 5.2, 0.52, 0.95);
-              spawnBurstParticles(hitPos, null, [0xff5400, 0xffb703, 0x334155], 16, 1.45, false);
-              triggerFlashLight(hitPos.clone().add(new THREE.Vector3(0, 1.6, 0)), 0xff9e2c, 9.5, 0.18);
-              cameraShake = Math.max(cameraShake, 0.26);
 
-              for (const u of units) {
-                if (u.team !== 'enemy' || u.dead) continue;
-                const d = Math.hypot(u.group.position.x - st.x, u.group.position.z - st.z);
-                if (d <= 3.5) {
-                  applyDamage(u, u.isBoss ? 220 : 320, null, 2.5, true);
+          if (!launched) {
+            launched = true;
+            missile.visible = true;
+            audio.playMissileLaunch();
+            if (st.idx === 2) audio.playLaserLockOn();
+          }
+
+          if (!detonated) {
+            const u = Math.min(1.0, flightElapsed / FLIGHT_DUR);
+            // Smooth ease-in dive acceleration so final plunge feels supersonic
+            const uEase = u * u * (0.35 + 0.65 * u) + u * 0.15 * (1 - u);
+            const uClamped = Math.min(1.0, uEase);
+            evalQuadBezier(_bezP, _bezT, p0, p1, p2, uClamped);
+            missile.position.copy(_bezP);
+            if (_bezT.lengthSq() > 1e-5) {
+              _bezT.normalize();
+              missile.quaternion.setFromUnitVectors(_upAxis, _bezT);
+            }
+            if (missile.userData.flame) {
+              missile.userData.flame.scale.set(1.0 + 0.25 * Math.sin(rawElapsed * 48), 0.9 + 0.3 * Math.random(), 1.0);
+            }
+
+            orientBeamBetween(laserBeam, WATCHTOWER_LASER_ORIGIN, lockAim, 0.018);
+            laserMat.opacity = 0.65 * (1 - u * 0.5);
+            retOuter.position.set(p2.x, 0.032, p2.z);
+            retInner.position.set(p2.x, 0.036, p2.z);
+            retOuter.rotation.z += dt * 7.5;
+
+            trailCooldown -= dt;
+            if (trailCooldown <= 0 && u > 0.06 && u < 0.96) {
+              trailCooldown = 0.048;
+              const tailPos = _bezP.clone().addScaledVector(_bezT, -0.72);
+              spawnBurstParticles(tailPos, null, [0x94a3b8, 0xf97316], 2, 0.32, true);
+            }
+
+            if (u >= 1.0) {
+              detonated = true;
+              missile.visible = false;
+              retOuter.visible = false;
+              retInner.visible = false;
+              laserBeam.visible = false;
+              const hitPos = new THREE.Vector3(p2.x, 0.24, p2.z);
+              audio.playMissileImpact();
+              spawnExpandingRing(hitPos, 0xff7b1c, 0.55, 5.6, 0.54, 0.96);
+              spawnExpandingRing(hitPos, 0xfef08a, 0.35, 3.2, 0.36, 0.88);
+              spawnBurstParticles(hitPos, null, [0xff5400, 0xffb703, 0xfef08a, 0x334155], 18, 1.55, false);
+              spawnScorchDecal(p2.x, p2.z, 2.25, 0xff6a1a, 14.0);
+              triggerFlashLight(hitPos.clone().add(new THREE.Vector3(0, 1.7, 0)), 0xff9e2c, 11.0, 0.22);
+              cameraShake = Math.max(cameraShake, 0.28);
+              hitStopTimer = Math.max(hitStopTimer, 0.020);
+
+              for (const uTarget of units) {
+                if (uTarget.team !== 'enemy' || uTarget.dead) continue;
+                const d = Math.hypot(uTarget.group.position.x - p2.x, uTarget.group.position.z - p2.z);
+                if (d <= 3.7) {
+                  applyDamage(uTarget, uTarget.isBoss ? 250 : 360, null, 4.2, true, hitPos);
                 }
               }
             }
           }
         },
         onDone() {
-          scene.remove(ring);
-          ringMat.dispose();
-          rocket.geometry.dispose();
-          rocketMat.dispose();
+          scene.remove(retOuter, retInner, laserBeam);
+          retMatOuter.dispose();
+          retMatInner.dispose();
+          laserMat.dispose();
         },
+      });
+    }
+  }
+
+  function triggerOrbitalLaser(ownerName) {
+    if (stormTemporaryTimer > 0) {
+      stormTemporaryTimer = 0;
+      applyWeatherPreset(baseWeatherId, false);
+    }
+
+    orbitalLaserActive = true;
+    audio.playOrbitalLaserCharge();
+    triggerDramaticFocus(new THREE.Vector3(3.4, 1.2, 0), 2.1, 0.68);
+    spawnFloatingText(new THREE.Vector3(2.5, 2.8, 0), '⚡ LASER PLASMA ORBITAL!', '#38bdf8', 15);
+
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xf0f9ff, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const sheathMat = new THREE.MeshBasicMaterial({
+      color: 0x0ea5e9, transparent: true, opacity: 0.44,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const aimMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.75,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const chargeRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false,
+    });
+
+    const coreBeam = new THREE.Mesh(unitBeamGeo, coreMat);
+    const sheathBeam = new THREE.Mesh(unitBeamGeo, sheathMat);
+    const aimBeam = new THREE.Mesh(unitBeamGeo, aimMat);
+    const chargeRing = new THREE.Mesh(reticleOuterGeo, chargeRingMat);
+    chargeRing.rotation.x = -Math.PI / 2;
+    chargeRing.position.set(-1.2, 0.04, 0);
+    coreBeam.visible = false;
+    sheathBeam.visible = false;
+    scene.add(coreBeam, sheathBeam, aimBeam, chargeRing);
+
+    const CHARGE_DUR = 0.65;
+    const SWEEP_DUR = 1.90;
+    const FADE_DUR = 0.30;
+    let sweepStarted = false;
+    let dmgTick = 0;
+    let sparkTick = 0;
+    let scorchTick = 0;
+    let beamZ = 0.0;
+    const topPos = new THREE.Vector3();
+    const botPos = new THREE.Vector3();
+
+    transientProps.push({
+      mesh: coreBeam, age: 0, maxAge: CHARGE_DUR + SWEEP_DUR + FADE_DUR,
+      onUpdate(t, dt, rawElapsed) {
+        if (rawElapsed < CHARGE_DUR) {
+          const cf = rawElapsed / CHARGE_DUR;
+          topPos.set(-3.2, 22.0, 0.0);
+          botPos.set(-1.2, 0.04, 0.0);
+          orientBeamBetween(aimBeam, topPos, botPos, 0.035 + 0.025 * Math.sin(rawElapsed * 35));
+          chargeRing.scale.setScalar(THREE.MathUtils.lerp(2.8, 0.7, cf));
+          chargeRing.rotation.z += dt * 5.0;
+          triggerFlashLight(botPos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x38bdf8, 6.0 * cf, 0.08);
+          return;
+        }
+
+        if (!sweepStarted) {
+          sweepStarted = true;
+          aimBeam.visible = false;
+          coreBeam.visible = true;
+          sheathBeam.visible = true;
+          audio.playOrbitalLaserSweep();
+          spawnExpandingRing(new THREE.Vector3(-1.2, 0.05, 0), 0x38bdf8, 0.5, 4.2, 0.55, 0.92);
+        }
+
+        const sweepElapsed = rawElapsed - CHARGE_DUR;
+        const sf = Math.min(1.0, sweepElapsed / SWEEP_DUR);
+        const fadeOut = sweepElapsed > SWEEP_DUR ? Math.max(0, 1.0 - (sweepElapsed - SWEEP_DUR) / FADE_DUR) : 1.0;
+
+        const beamX = THREE.MathUtils.lerp(-1.2, 12.6, sf);
+        // Track nearby enemy concentration smoothly along Z
+        let sumZ = 0, wCnt = 0;
+        for (const u of units) {
+          if (u.team === 'enemy' && !u.dead && Math.abs(u.group.position.x - beamX) < 3.4) {
+            sumZ += u.group.position.z;
+            wCnt++;
+          }
+        }
+        const desiredZ = wCnt > 0 ? THREE.MathUtils.clamp(sumZ / wCnt, -2.0, 2.0) : Math.sin(sf * Math.PI * 3.0) * 1.05;
+        beamZ = THREE.MathUtils.lerp(beamZ, desiredZ, Math.min(1.0, dt * 6.5));
+
+        topPos.set(beamX - 2.6, 22.0, beamZ * 0.25);
+        botPos.set(beamX, 0.04, beamZ);
+        const pulse = 1.0 + 0.16 * Math.sin(rawElapsed * 44.0);
+        orientBeamBetween(coreBeam, topPos, botPos, 0.20 * pulse * fadeOut);
+        orientBeamBetween(sheathBeam, topPos, botPos, 0.56 * pulse * fadeOut);
+        coreMat.opacity = 0.98 * fadeOut;
+        sheathMat.opacity = 0.58 * fadeOut;
+
+        chargeRing.position.set(beamX, 0.04, beamZ);
+        chargeRing.scale.setScalar(1.35 * fadeOut);
+        chargeRing.rotation.z -= dt * 8.0;
+        chargeRingMat.opacity = 0.85 * fadeOut;
+
+        if (fadeOut > 0.3) {
+          triggerFlashLight(botPos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x38bdf8, 12.0 * fadeOut, 0.10);
+          cameraShake = Math.max(cameraShake, 0.15 * fadeOut);
+
+          sparkTick -= dt;
+          if (sparkTick <= 0) {
+            sparkTick = 0.055;
+            spawnBurstParticles(botPos.clone().add(new THREE.Vector3(0, 0.25, 0)), null, [0xe0f2fe, 0x38bdf8, 0xfacc15], 4, 1.15, false);
+          }
+
+          scorchTick -= dt;
+          if (scorchTick <= 0) {
+            scorchTick = 0.25;
+            spawnScorchDecal(beamX, beamZ, 1.40, 0x38bdf8, 11.0);
+          }
+
+          dmgTick -= dt;
+          if (dmgTick <= 0) {
+            dmgTick = 0.12;
+            for (const u of units) {
+              if (u.team !== 'enemy' || u.dead) continue;
+              const d = Math.hypot(u.group.position.x - beamX, u.group.position.z - beamZ);
+              if (d <= 2.30) {
+                applyDamage(u, u.isBoss ? 72 : 105, null, 2.8, true, botPos);
+              }
+            }
+          }
+        }
+      },
+      onDone() {
+        orbitalLaserActive = false;
+        scene.remove(sheathBeam, aimBeam, chargeRing);
+        coreMat.dispose();
+        sheathMat.dispose();
+        aimMat.dispose();
+        chargeRingMat.dispose();
+      },
+    });
+  }
+
+  function deploySentryTurret(ownerName, durationSec = 22.0) {
+    if (activeSentries.length >= 2) {
+      const oldest = activeSentries.reduce((a, b) => (a.life < b.life ? a : b));
+      oldest.life = durationSec;
+      oldest.maxLife = durationSec;
+      spawnExpandingRing(oldest.group.position.clone().setY(0.05), 0x38bdf8, 0.35, 1.8, 0.45, 0.88);
+      spawnFloatingText(oldest.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), '🤖 SENTRY OVERCLOCK!', '#38bdf8', 13);
+      audio.playUpgradeFanfare();
+      return;
+    }
+
+    const usedSlots = new Set(activeSentries.map((s) => s.slotIdx));
+    const slotIdx = usedSlots.has(0) ? 1 : 0;
+    const basePos = SENTRY_SLOTS[slotIdx];
+
+    const grp = new THREE.Group();
+    grp.position.copy(basePos);
+    const pedestal = new THREE.Mesh(sentryBaseGeo, sentryMetalMat);
+    pedestal.position.y = 0.16;
+    pedestal.castShadow = true;
+    grp.add(pedestal);
+
+    const yawPivot = new THREE.Group();
+    yawPivot.position.y = 0.38;
+    const head = new THREE.Mesh(sentryHeadGeo, sentryTrimMat);
+    head.castShadow = true;
+    const optic = new THREE.Mesh(sentryOpticGeo, sentryOpticMat);
+    optic.position.set(0.20, 0.11, 0);
+    yawPivot.add(head, optic);
+
+    for (const bz of [-0.075, 0.075]) {
+      const barrel = new THREE.Mesh(sentryBarrelGeo, sentryMetalMat);
+      barrel.rotation.z = -Math.PI * 0.5;
+      barrel.position.set(0.36, 0.0, bz);
+      yawPivot.add(barrel);
+    }
+    grp.add(yawPivot);
+    scene.add(grp);
+
+    spawnBeamColumn(new THREE.Vector3(basePos.x, 0.05, basePos.z), 0x06b6d4);
+    spawnExpandingRing(new THREE.Vector3(basePos.x, 0.05, basePos.z), 0x38bdf8, 0.3, 1.7, 0.48, 0.90);
+    spawnFloatingText(basePos.clone().add(new THREE.Vector3(0, 1.2, 0)), `🤖 SENTRY @${ownerName || 'Benteng'}`, '#38bdf8', 13);
+    audio.playUpgradeFanfare();
+
+    activeSentries.push({
+      slotIdx,
+      ownerName: ownerName || 'Benteng',
+      group: grp,
+      yawPivot,
+      life: durationSec,
+      maxLife: durationSec,
+      cooldown: 0.25,
+      barrelFlip: 1,
+    });
+  }
+
+  function triggerBioMortar(ownerName) {
+    audio.playBossHorn();
+    const aliveSurvs = units.filter((u) => u.team === 'survivor' && !u.dead);
+    for (let i = 0; i < 3; i++) {
+      const tgt = aliveSurvs.length > 0 ? aliveSurvs[i % aliveSurvs.length] : null;
+      const tx = tgt ? THREE.MathUtils.clamp(tgt.group.position.x + (Math.random() - 0.5) * 1.4, -3.4, 5.2) : (-1.6 + i * 2.1);
+      const tz = tgt ? THREE.MathUtils.clamp(tgt.group.position.z + (Math.random() - 0.5) * 1.1, -1.9, 1.9) : ((i - 1) * 1.3);
+      const delay = 0.08 + i * 0.22;
+
+      const globMat = new THREE.MeshStandardMaterial({
+        color: 0x84cc16, emissive: 0x65a30d, emissiveIntensity: 1.4, roughness: 0.35,
+      });
+      const glob = new THREE.Mesh(bioGlobGeo, globMat);
+      glob.visible = false;
+      scene.add(glob);
+
+      const p0 = new THREE.Vector3(14.5, 4.4, tz * 0.6);
+      const p1 = new THREE.Vector3(6.2, 10.8 + i * 0.7, tz * 0.8);
+      const p2 = new THREE.Vector3(tx, 0.15, tz);
+      const FLIGHT_DUR = 0.85;
+      let impacted = false;
+      let poolTick = 0;
+      let trailCooldown = 0;
+
+      transientProps.push({
+        mesh: glob, age: 0, maxAge: delay + FLIGHT_DUR + 5.5,
+        onUpdate(t, dt, rawElapsed) {
+          const localT = rawElapsed - delay;
+          if (localT < 0) return;
+
+          if (!impacted) {
+            glob.visible = true;
+            const u = Math.min(1.0, localT / FLIGHT_DUR);
+            evalQuadBezier(_bezP, null, p0, p1, p2, u);
+            glob.position.copy(_bezP);
+            glob.rotation.x += dt * 6.0;
+            glob.rotation.y += dt * 4.5;
+
+            trailCooldown -= dt;
+            if (trailCooldown <= 0 && u < 0.95) {
+              trailCooldown = 0.06;
+              spawnBurstParticles(_bezP.clone(), null, [0x84cc16, 0x3f6212], 1, 0.25, true);
+            }
+
+            if (u >= 1.0) {
+              impacted = true;
+              glob.visible = false;
+              const hitPos = new THREE.Vector3(tx, 0.20, tz);
+              spawnExpandingRing(hitPos, 0x84cc16, 0.4, 3.6, 0.52, 0.90);
+              spawnBurstParticles(hitPos, null, [0x84cc16, 0xa3e635, 0x365314], 14, 1.1, false);
+              spawnScorchDecal(tx, tz, 1.9, 0x84cc16, 6.2);
+              triggerFlashLight(hitPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x84cc16, 6.5, 0.20);
+              audio.playMonsterAttack(true);
+              for (const s of units) {
+                if (s.team !== 'survivor' || s.dead) continue;
+                const d = Math.hypot(s.group.position.x - tx, s.group.position.z - tz);
+                if (d <= 2.4) applyDamage(s, 34, null, 1.8, true, hitPos);
+              }
+            }
+          } else {
+            poolTick -= dt;
+            if (poolTick <= 0) {
+              poolTick = 0.80;
+              for (const s of units) {
+                if (s.team !== 'survivor' || s.dead) continue;
+                const d = Math.hypot(s.group.position.x - tx, s.group.position.z - tz);
+                if (d <= 1.85) applyDamage(s, 14, null, 0.0, true);
+              }
+            }
+          }
+        },
+        onDone() { globMat.dispose(); },
       });
     }
   }
@@ -2024,6 +2639,9 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       if (tp.onDone) tp.onDone();
     }
     transientProps.length = 0;
+    for (const st of activeSentries) scene.remove(st.group);
+    activeSentries.length = 0;
+    orbitalLaserActive = false;
     rageTimer = 0;
     hordeRageTimer = 0;
     squadShieldTimer = 0;
@@ -2176,6 +2794,23 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       if (dd.kind === 'puddle') {
         const p = Math.min(1.0, dd.age / dd.growDur);
         dd.mesh.scale.setScalar(0.22 + (dd.targetScale - 0.22) * (1.0 - Math.pow(1.0 - p, 3.0)));
+      } else if (dd.kind === 'scorch') {
+        if (dd.coreMat) {
+          const hotFrac = Math.max(0, 1.0 - dd.age / dd.hotDur);
+          dd.coreMat.opacity = 0.70 * hotFrac;
+          if (hotFrac <= 0.001 && dd.coreMesh) dd.coreMesh.visible = false;
+        }
+        const rem = dd.maxLife - dd.age;
+        dd.mesh.material.opacity = rem < 3.0 ? dd.baseOpacity * Math.max(0, rem / 3.0) : dd.baseOpacity;
+        if (dd.age >= dd.maxLife) {
+          scene.remove(dd.mesh);
+          dd.mesh.material.dispose();
+          if (dd.coreMesh) {
+            scene.remove(dd.coreMesh);
+            dd.coreMat.dispose();
+          }
+          deathDecals.splice(i, 1);
+        }
       } else {
         const p = Math.min(1.0, dd.age / dd.maxLife);
         dd.mesh.scale.setScalar(dd.startScale + (dd.endScale - dd.startScale) * p);
@@ -2184,6 +2819,57 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
           scene.remove(dd.mesh);
           dd.mesh.material.dispose();
           deathDecals.splice(i, 1);
+        }
+      }
+    }
+
+    // Update Fortress Pillbox Auto-Sentry Turrets
+    if (simDt > 0) {
+      for (let i = activeSentries.length - 1; i >= 0; i--) {
+        const st = activeSentries[i];
+        st.life -= simDt;
+        if (st.life <= 0) {
+          spawnBurstParticles(st.group.position.clone().add(new THREE.Vector3(0, 0.4, 0)), null, [0x38bdf8, 0x94a3b8], 10, 0.9, false);
+          scene.remove(st.group);
+          activeSentries.splice(i, 1);
+          continue;
+        }
+
+        let best = null;
+        let bestD = 14.5;
+        for (const e of units) {
+          if (e.dead || e.team !== 'enemy') continue;
+          const d = Math.hypot(e.group.position.x - st.group.position.x, e.group.position.z - st.group.position.z);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+
+        if (best) {
+          const desiredYaw = Math.atan2(-(best.group.position.z - st.group.position.z), best.group.position.x - st.group.position.x);
+          let diff = desiredYaw - st.yawPivot.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          st.yawPivot.rotation.y += diff * Math.min(1.0, simDt * 12.0);
+        }
+
+        st.cooldown -= simDt;
+        if (best && st.cooldown <= 0) {
+          st.cooldown = 0.26;
+          st.barrelFlip *= -1;
+          const cy = Math.cos(st.yawPivot.rotation.y);
+          const sy = Math.sin(st.yawPivot.rotation.y);
+          const latZ = 0.075 * st.barrelFlip;
+          const muz = new THREE.Vector3(
+            st.group.position.x + cy * 0.62 - sy * latZ,
+            st.group.position.y + 0.40,
+            st.group.position.z - sy * 0.62 + cy * latZ,
+          );
+          const aimPt = best.group.position.clone().add(new THREE.Vector3(0, best.height * 0.56, 0));
+          triggerFlashLight(muz, 0x38bdf8, 4.4, 0.05);
+          audio.playSentryShot();
+          const tgtRef = best;
+          spawnProjectile(muz, aimPt, 0x38bdf8, 38.0, () => {
+            applyDamage(tgtRef, 28, null, 0.55, true, st.group.position);
+          });
         }
       }
     }
@@ -2216,7 +2902,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       p.distLeft -= step;
       if (p.distLeft <= 0) {
         scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
+        if (!p.sharedGeo) p.mesh.geometry.dispose();
         p.mesh.material.dispose();
         activeProjectiles.splice(i, 1);
         if (p.onImpact) p.onImpact();
@@ -2468,6 +3154,9 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     triggerHordeFrenzy,
     triggerSupplyDrop,
     triggerAirstrike,
+    triggerOrbitalLaser,
+    deploySentryTurret,
+    triggerBioMortar,
     triggerStormCurse,
     resetUnitsAndFx,
     getUnits() { return units; },
@@ -2481,6 +3170,9 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
         geometries: renderer.info.memory.geometries,
         bloomEnabled,
         activeWeatherId,
+        activeSentries: activeSentries.length,
+        orbitalLaserActive,
+        scorchCount: deathDecals.filter((d) => d.kind === 'scorch').length,
         mudMat: mud ? {
           roughness: mud.roughness,
           metalness: mud.metalness,
@@ -2514,6 +3206,8 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
         hordeRageActive: hordeRageTimer > 0,
         shieldActive: squadShieldTimer > 0,
         stormActive: stormTemporaryTimer > 0,
+        activeSentries: activeSentries.length,
+        orbitalLaserActive,
       };
     },
     destroy() {

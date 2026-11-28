@@ -1,6 +1,6 @@
 // Canonical asset catalog, upgrade tiers, TikTok gift economy, and mock stream templates
 
-export const ASSET_VER = '?v=15';
+export const ASSET_VER = '?v=16';
 
 export const ENV_PATHS = {
   warBattlefield: '../output/environment/battlefield_fortress_war.glb',
@@ -476,6 +476,26 @@ export const GIFT_CATALOG = {
     shortDesc: 'Badai Petir 16s + Mutasi Brute SWAT Lv.6',
     accent: '#ef4444',
   },
+  sentry_turret: {
+    id: 'sentry_turret',
+    name: 'Auto-Sentry',
+    emoji: '🤖',
+    coins: 199,
+    faction: 'defend',
+    tier: 'big',
+    shortDesc: 'Deploy Auto-Sentry Turret Benteng (22s) + Repair 6%',
+    accent: '#06b6d4',
+  },
+  bio_mortar: {
+    id: 'bio_mortar',
+    name: 'Mortar Asam',
+    emoji: '☣️',
+    coins: 199,
+    faction: 'sabotage',
+    tier: 'big',
+    shortDesc: '3 Mortar Asam Beracun + 2 Bloater Boomer',
+    accent: '#84cc16',
+  },
   money_gun: {
     id: 'money_gun',
     name: 'Money Gun',
@@ -483,7 +503,7 @@ export const GIFT_CATALOG = {
     coins: 500,
     faction: 'defend',
     tier: 'sultan',
-    shortDesc: 'AIRSTRIKE 6 Roket + Hero 👑 Lv.8 LMG',
+    shortDesc: 'RUDAL LASER 6x (Kurva + Kawah) + Hero 👑 Lv.8 LMG',
     accent: '#facc15',
   },
   galaxy_boss: {
@@ -495,6 +515,16 @@ export const GIFT_CATALOG = {
     tier: 'sultan',
     shortDesc: 'Evolusi 👑 Lv.8 GIANT MUTANT BOSS @User!',
     accent: '#ec4899',
+  },
+  orbital_laser: {
+    id: 'orbital_laser',
+    name: 'Laser Orbital',
+    emoji: '⚡',
+    coins: 1000,
+    faction: 'defend',
+    tier: 'sultan',
+    shortDesc: 'LASER PLASMA SAPU JALAN + Repair 25% + Frenzy!',
+    accent: '#38bdf8',
   },
 };
 
