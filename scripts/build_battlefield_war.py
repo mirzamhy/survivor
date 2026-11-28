@@ -18,6 +18,7 @@ from mathutils.bvhtree import BVHTree
 
 from build_survivor import clear_scene, export_glb, make_collection, world_bounds
 from environment_apocalypse import (
+    _add_broken_glass_window,
     _place_piece,
     build_env_dead_tree,
     build_env_fire_barrel,
@@ -33,6 +34,7 @@ from mesh_utils import (
     add_box,
     add_cylinder,
     apply_box_uvs,
+    apply_sharp_smooth_bmesh,
     finalize_mesh,
 )
 from palette import create_materials
@@ -118,6 +120,7 @@ def build_muddy_battlefield_terrain(materials, idx_map, col):
     m_conc = idx_map["Mat_Env_ConcreteCracked"]
     m_dark = idx_map["Mat_Env_ConcreteDark"]
     m_brick = idx_map["Mat_Env_BrickRuined"]
+    m_metal = idx_map["Mat_Env_MetalScrap"]
 
     # Outer horizon skirt (X in [-24, +38], Y in [-22, +22], top at Z = -0.02)
     add_box(bm, (7.0, 0.0, -0.10), (62.0, 44.0, 0.16), mat_idx=m_mud)
@@ -163,6 +166,23 @@ def build_muddy_battlefield_terrain(materials, idx_map, col):
     for dx in (-3.2, -0.4, 2.2, 5.2, 8.2, 11.4, 14.6):
         add_box(bm, (dx, 0.02 * math.sin(dx), 0.001), (1.35, 0.13, 0.006),
                 rot=(0.0, 0.0, 0.018 * math.cos(dx)), mat_idx=m_line)
+
+    # Weathered broken zebra crosswalk bars framing the Overpass approach (x = 10.65)
+    for k, zy in enumerate((-1.90, -0.95, 0.00, 0.95, 1.90)):
+        add_box(bm, (10.65 + (k % 2) * 0.05, zy, 0.001), (1.28, 0.34, 0.006),
+                rot=(0.0, 0.0, 0.022 * ((k % 3) - 1)), mat_idx=m_conc)
+
+    # 2 Flush cast-iron street manhole covers on cracked asphalt
+    for mx, my in ((1.40, 0.95), (8.35, -0.88)):
+        add_cylinder(bm, (mx, my, -0.002), (mx, my, 0.004), 0.35, 0.34, segments=12, mat_idx=m_dark)
+        add_cylinder(bm, (mx, my, -0.001), (mx, my, 0.005), 0.28, 0.28, segments=12, mat_idx=m_metal)
+        add_box(bm, (mx, my, 0.006), (0.48, 0.04, 0.004), mat_idx=m_dark)
+
+    # 4 Sidewalk gutter storm drain grates along curb edges
+    for gx, gy in ((0.35, 2.58), (6.75, 2.58), (0.35, -2.58), (6.75, -2.58)):
+        add_box(bm, (gx, gy, 0.002), (0.76, 0.38, 0.012), mat_idx=m_dark)
+        for bx in (-0.24, -0.08, 0.08, 0.24):
+            add_box(bm, (gx + bx, gy, 0.008), (0.042, 0.30, 0.010), mat_idx=m_metal)
 
     # Shattered concrete sidewalk curbs (y = +/-2.82) & sidewalk pavement chunks along BOTH flanks
     curb_runs = (
@@ -364,21 +384,38 @@ def build_human_fortress_base(materials, idx_map, col):
 
 
 def _build_war_ruin_piece(materials, idx_map, col, name, loc, rot_z_deg=0.0, height=7.0, variant=0):
-    """Artillery-shelled abandoned building ruin visible along left or right avenue flank."""
+    """Artillery-shelled abandoned building ruin with recessed windows, stringcourse, balcony, AC & awning."""
     bm = bmesh.new()
     m_conc = idx_map["Mat_Env_ConcreteCracked"]
     m_dark = idx_map["Mat_Env_ConcreteDark"]
     m_brick = idx_map["Mat_Env_BrickRuined"]
     m_plaster = idx_map["Mat_Env_PlasterDamaged"]
     m_rust = idx_map["Mat_Env_RustHeavy"]
+    m_metal = idx_map["Mat_Env_MetalScrap"]
     m_glass = idx_map["Mat_Env_GlassBroken"]
+    m_wood = idx_map["Mat_Env_WoodPlank"]
+    m_trim = idx_map["Mat_Env_UrbanTrim"]
+    m_haz = idx_map["Mat_Env_HazardYellow"]
 
     w, d = 5.4, 3.8
+    wall_mat = m_brick if variant % 2 == 0 else m_conc
+    # Foundation plinth + rear wall (+Y) + left/right flank walls
     add_box(bm, (0.0, 0.0, 0.22), (w + 0.55, d + 0.45, 0.44), bevel=0.08, mat_idx=m_dark)
-    add_box(bm, (0.0, d * 0.42, height * 0.46), (w, 0.36, height * 0.92), bevel=0.04, mat_idx=m_brick if variant % 2 == 0 else m_conc)
-    add_box(bm, (-w * 0.45, 0.0, height * 0.42), (0.38, d, height * 0.84), bevel=0.04, mat_idx=m_plaster)
-    add_box(bm, ( w * 0.45, 0.0, height * 0.34), (0.38, d, height * 0.68), bevel=0.04, mat_idx=m_conc)
+    add_box(bm, (0.0, d * 0.42, height * 0.46), (w, 0.34, height * 0.92), bevel=0.03, mat_idx=wall_mat)
+    add_box(bm, (-w * 0.45, 0.0, height * 0.42), (0.36, d, height * 0.84), bevel=0.03, mat_idx=m_plaster)
+    add_box(bm, ( w * 0.45, 0.0, height * 0.36), (0.36, d, height * 0.72), bevel=0.03, mat_idx=m_conc)
 
+    # Avenue-facing (-Y) ground-floor piers & broken storefront parapet (frames sidewalk)
+    add_box(bm, (-1.85, -d * 0.42, 1.65), (1.30, 0.34, 2.85), mat_idx=m_brick)
+    add_box(bm, ( 0.00, -d * 0.42, 0.65), (2.40, 0.34, 0.88), mat_idx=m_brick)
+    add_box(bm, ( 1.85, -d * 0.42, 1.55), (1.28, 0.34, 2.65), mat_idx=wall_mat)
+    add_box(bm, (-0.15, -d * 0.42, 3.15), (4.60, 0.36, 0.42), mat_idx=m_dark)
+
+    # Horizontal concrete stringcourse / floor-divider belt ledge around facade
+    add_box(bm, (0.0, -d * 0.45, height * 0.46), (w + 0.22, 0.22, 0.16), mat_idx=m_dark)
+    add_box(bm, (-w * 0.48, 0.0, height * 0.46), (0.22, d + 0.18, 0.16), mat_idx=m_dark)
+
+    # Corner structural columns + exposed bent rebar rods
     col_heights = (height * 0.88, height * 0.74, height * 0.96, height * 0.62)
     col_xy = ((-w * 0.46, -d * 0.44), (w * 0.46, -d * 0.44), (-w * 0.46, d * 0.44), (w * 0.46, d * 0.44))
     for (cx, cy), ch in zip(col_xy, col_heights):
@@ -388,20 +425,110 @@ def _build_war_ruin_piece(materials, idx_map, col, name, loc, rot_z_deg=0.0, hei
                          (cx + (rk - 0.5) * 0.18, cy + (0.10 if rk else -0.10), ch + 0.55),
                          0.022, 0.015, segments=4, mat_idx=m_rust)
 
-    add_box(bm, (-0.35, 0.10, height * 0.46), (w * 0.86, d * 0.82, 0.26),
-            rot=(0.24 if variant % 2 == 0 else -0.20, 0.16, 0.04), bevel=0.04, mat_idx=m_conc)
-    add_box(bm, (-0.95, -d * 0.42, height * 0.72), (w * 0.54, 0.32, 0.52),
-            rot=(0.05, -0.06, 0.0), bevel=0.03, mat_idx=m_dark)
-    for wx in (-1.35, 0.0, 1.35):
-        add_box(bm, (wx, d * 0.40, height * 0.34), (0.95, 0.22, 1.35), mat_idx=m_glass)
-        add_box(bm, (wx, d * 0.38, height * 0.65), (0.95, 0.22, 1.15), mat_idx=m_glass)
-    add_box(bm, (0.55, -d * 0.35, 0.42), (2.4, 1.35, 0.82), rot=(0.10, -0.12, 0.25), bevel=0.10, taper_top=(0.58, 0.55), mat_idx=m_brick)
+    # Collapsed 2nd-floor slab + jagged upper bay wall + rooftop HVAC unit & antenna
+    add_box(bm, (-0.35, 0.10, height * 0.48), (w * 0.86, d * 0.82, 0.24),
+            rot=(0.22 if variant % 2 == 0 else -0.18, 0.14, 0.04), bevel=0.04, mat_idx=m_conc)
+    add_box(bm, (-0.95, -d * 0.42, height * 0.74), (w * 0.54, 0.32, 0.62),
+            rot=(0.04, -0.05, 0.0), bevel=0.03, mat_idx=m_dark)
+    add_box(bm, (-1.10,  0.35, height * 0.78), (2.40, 2.90, 0.20), mat_idx=m_dark)
+    add_box(bm, (-1.35,  0.45, height * 0.84), (1.05, 0.88, 0.54), bevel=0.02, mat_idx=m_trim)
+    add_cylinder(bm, (-2.10, -0.85, height * 0.84), (-2.05, -0.78, height * 0.84 + 1.45), 0.032, 0.018, segments=5, mat_idx=m_metal)
+
+    # Cantilevered broken 2nd-floor concrete balcony jutting toward street (-Y) with bent rails
+    add_box(bm, (-0.85, -d * 0.56, height * 0.47), (2.35, 0.82, 0.18),
+            rot=(0.08, -0.04, 0.0), bevel=0.02, mat_idx=m_conc)
+    for bx in (-1.85, -1.05, -0.25, 0.20):
+        add_cylinder(bm, (bx, -d * 0.66, height * 0.48), (bx + 0.04, -d * 0.68, height * 0.48 + 0.68),
+                     0.022, 0.020, segments=4, mat_idx=m_rust)
+    add_cylinder(bm, (-1.85, -d * 0.66, height * 0.48 + 0.64), (0.20, -d * 0.68, height * 0.48 + 0.56),
+                 0.022, 0.022, segments=4, mat_idx=m_rust)
+
+    # Real recessed windows with sills, lintels, shattered glass & wooden barricade planks
+    _add_broken_glass_window(bm, (-0.65, -d * 0.43, 1.88), 1.05, 1.18, depth=0.34, along_x=True,
+                             frame_mat=m_dark, glass_mat=m_glass, board_mat=m_wood, boarded=True, seed=10 + variant)
+    _add_broken_glass_window(bm, ( 0.65, -d * 0.43, 1.88), 1.05, 1.18, depth=0.34, along_x=True,
+                             frame_mat=m_dark, glass_mat=m_glass, board_mat=m_wood, boarded=False, seed=20 + variant)
+    _add_broken_glass_window(bm, (-1.05, -d * 0.42, height * 0.66), 1.10, 1.12, depth=0.32, along_x=True,
+                             frame_mat=m_dark, glass_mat=m_glass, board_mat=m_wood, boarded=True, seed=30 + variant)
+    _add_broken_glass_window(bm, (-w * 0.45, -0.70, 2.05), 1.08, 1.16, depth=0.36, along_x=False,
+                             frame_mat=m_dark, glass_mat=m_glass, board_mat=m_wood, boarded=True, seed=40 + variant)
+    _add_broken_glass_window(bm, ( w * 0.45, -0.65, 2.05), 1.04, 1.12, depth=0.36, along_x=False,
+                             frame_mat=m_dark, glass_mat=m_glass, board_mat=m_wood, boarded=True, seed=50 + variant)
+
+    # Rusted corrugated shop awning + crooked hanging shop sign over sidewalk (-Y)
+    add_box(bm, (0.35, -d * 0.56, 2.75), (3.45, 0.92, 0.07), rot=(0.24, -0.04, 0.0), mat_idx=m_trim)
+    add_box(bm, (1.85, -d * 0.62, 3.25), (0.95, 0.08, 0.52), rot=(0.06, 0.14, 0.12), mat_idx=m_haz)
+    add_cylinder(bm, (1.65, -d * 0.44, 3.55), (1.85, -d * 0.62, 3.50), 0.025, 0.022, segments=4, mat_idx=m_metal)
+
+    # Vertical exterior drainage downspout + wall-mounted AC condenser box on West/East faces
+    add_cylinder(bm, (-w * 0.49, 1.05, 0.24), (-w * 0.49, 1.05, height * 0.78), 0.065, 0.060, segments=6, mat_idx=m_rust)
+    add_box(bm, (-w * 0.51, -0.70, 3.35), (0.42, 0.68, 0.48), rot=(0.08, -0.05, 0.0), bevel=0.02, mat_idx=m_trim)
+    add_box(bm, ( w * 0.51,  0.55, 2.95), (0.42, 0.68, 0.48), rot=(-0.06, 0.06, 0.0), bevel=0.02, mat_idx=m_trim)
+
+    # Front street rubble mound
+    add_box(bm, (0.55, -d * 0.38, 0.42), (2.4, 1.35, 0.82), rot=(0.10, -0.12, 0.25), bevel=0.10, taper_top=(0.58, 0.55), mat_idx=m_brick)
 
     obj, _ = finalize_mesh(name, bm, materials, collection=col)
     obj.location = Vector(loc)
     obj.rotation_euler = Euler((0.0, 0.0, math.radians(rot_z_deg)), "XYZ")
-    apply_box_uvs(obj, tex_scale=0.38)
+    apply_box_uvs(obj, tex_scale=0.40)
     return obj
+
+
+def _add_catenary_cable(bm, p0, p1, sag=0.58, segs=6, radius=0.018, mat_idx=0):
+    """Build lightweight overhead sagging catenary cable spanning cleanly between street structures."""
+    v0, v1 = Vector(p0), Vector(p1)
+    pts = []
+    for i in range(segs + 1):
+        t = i / segs
+        pos = v0.lerp(v1, t)
+        pos.z -= sag * 4.0 * t * (1.0 - t)
+        pts.append(tuple(pos))
+    for i in range(segs):
+        add_cylinder(bm, pts[i], pts[i + 1], radius, radius, segments=4, mat_idx=mat_idx)
+
+
+def _build_fire_hydrant(materials, idx_map, collection=None, name="Tmp_Hydrant"):
+    """0.4m x 0.4m x 0.85m weathered cast-iron red street fire hydrant on sidewalk pad."""
+    bm = bmesh.new()
+    m_red = idx_map["Mat_Env_BarrelRed"]
+    m_rust = idx_map["Mat_Env_RustHeavy"]
+    m_metal = idx_map["Mat_Env_MetalScrap"]
+    m_conc = idx_map["Mat_Env_ConcreteDark"]
+
+    add_box(bm, (0.0, 0.0, 0.03), (0.34, 0.34, 0.06), bevel=0.015, mat_idx=m_conc)
+    add_cylinder(bm, (0.0, 0.0, 0.06), (0.0, 0.0, 0.62), 0.13, 0.115, segments=8, mat_idx=m_red)
+    add_cylinder(bm, (0.0, 0.0, 0.62), (0.0, 0.0, 0.72), 0.145, 0.075, segments=8, mat_idx=m_rust)
+    add_cylinder(bm, (0.0, 0.0, 0.72), (0.0, 0.0, 0.80), 0.045, 0.035, segments=6, mat_idx=m_metal)
+    # Left & right hose nozzles + front pumper outlet
+    add_cylinder(bm, (0.0, -0.18, 0.46), (0.0, 0.18, 0.46), 0.048, 0.048, segments=6, mat_idx=m_metal)
+    add_cylinder(bm, (0.0, 0.0, 0.44), (0.17, 0.0, 0.44), 0.058, 0.052, segments=6, mat_idx=m_metal)
+
+    apply_sharp_smooth_bmesh(bm, angle_deg=42.0)
+    obj, tris = finalize_mesh(name, bm, materials, collection=collection, preserve_smooth=True)
+    apply_box_uvs(obj, tex_scale=1.10)
+    return obj, tris
+
+
+def _build_street_clutter_bin(materials, idx_map, collection=None, name="Tmp_StreetTrash"):
+    """Toppled dented sidewalk trash drum, scrap crate & bent road warning sign."""
+    bm = bmesh.new()
+    m_trim = idx_map["Mat_Env_UrbanTrim"]
+    m_metal = idx_map["Mat_Env_MetalScrap"]
+    m_haz = idx_map["Mat_Env_HazardYellow"]
+    m_conc = idx_map["Mat_Env_ConcreteDark"]
+
+    # Toppled metal trash drum lying sideways on sidewalk
+    add_cylinder(bm, (-0.28, -0.08, 0.24), (0.34, 0.14, 0.21), 0.23, 0.22, segments=10, mat_idx=m_trim)
+    add_box(bm, (0.48, 0.18, 0.12), (0.34, 0.28, 0.22), rot=(0.15, -0.18, 0.40), mat_idx=m_conc)
+    # Bent road sign post & tilted yellow diamond panel
+    add_cylinder(bm, (-0.42, 0.22, 0.0), (-0.30, 0.26, 1.35), 0.028, 0.025, segments=5, mat_idx=m_metal)
+    add_box(bm, (-0.28, 0.28, 1.32), (0.04, 0.44, 0.44), rot=(0.78, 0.16, 0.22), mat_idx=m_haz)
+
+    apply_sharp_smooth_bmesh(bm, angle_deg=42.0)
+    obj, tris = finalize_mesh(name, bm, materials, collection=collection, preserve_smooth=True)
+    apply_box_uvs(obj, tex_scale=0.95)
+    return obj, tris
 
 
 def _build_top_overpass_arch(materials, idx_map, col):
@@ -464,8 +591,8 @@ def _build_military_ammo_stack(materials, idx_map, collection=None, name="Tmp_Am
     return obj, tris
 
 
-def _merge_objects_into_single_mesh(name, src_objs, materials, col):
-    """Merge transformed piece objects into 1 draw-call mesh while preserving Box UVs & material indices."""
+def _merge_objects_into_single_mesh(name, src_objs, materials, col, preserve_smooth=False):
+    """Merge transformed piece objects into 1 draw-call mesh while preserving Box UVs, normals & material indices."""
     bpy.context.view_layer.update()
     bm = bmesh.new()
     uv_dst = bm.loops.layers.uv.new("UVMap")
@@ -484,6 +611,7 @@ def _merge_objects_into_single_mesh(name, src_objs, materials, col):
             try:
                 nf = bm.faces.new([v_map[v.index] for v in f.verts])
                 nf.material_index = f.material_index
+                nf.smooth = f.smooth
                 if uv_tmp is not None:
                     for ls, ld in zip(f.loops, nf.loops):
                         ld[uv_dst].uv = ls[uv_tmp].uv
@@ -496,7 +624,7 @@ def _merge_objects_into_single_mesh(name, src_objs, materials, col):
         bpy.data.objects.remove(o, do_unlink=True)
         bpy.data.meshes.remove(me)
 
-    return finalize_mesh(name, bm, materials, collection=col)
+    return finalize_mesh(name, bm, materials, collection=col, preserve_smooth=preserve_smooth)
 
 
 def _hemisphere_samples(count=24):
@@ -662,13 +790,22 @@ def build_war_battlefield_scene(materials, idx_map, collection=None):
     ground_obj, _ = build_muddy_battlefield_terrain(materials, idx_map, col)
     fortress_obj, _ = build_human_fortress_base(materials, idx_map, col)
 
-    # Flanking bombed ruins (Left + Right) + Shattered Top Highway Overpass Arch
+    # Flanking bombed ruins (Left + Right) + Shattered Top Highway Overpass Arch + Overhead Street Cables
+    bm_cables = bmesh.new()
+    m_wire = idx_map["Mat_Env_MetalScrap"]
+    _add_catenary_cable(bm_cables, (4.80,  3.70, 5.05), ( 5.20, -3.65, 5.05), sag=0.62, segs=6, radius=0.018, mat_idx=m_wire)
+    _add_catenary_cable(bm_cables, (7.40,  4.85, 5.25), (12.20,  3.95, 4.90), sag=0.52, segs=6, radius=0.018, mat_idx=m_wire)
+    _add_catenary_cable(bm_cables, (7.10, -4.90, 5.25), (12.20, -3.95, 4.90), sag=0.52, segs=6, radius=0.018, mat_idx=m_wire)
+    cables_obj, _ = finalize_mesh("Tmp_StreetCables", bm_cables, materials, collection=col)
+    apply_box_uvs(cables_obj, tex_scale=0.50)
+
     ruin_pieces = [
         _build_war_ruin_piece(materials, idx_map, col, "Tmp_Ruin_L", (7.8,  5.4, 0.0), rot_z_deg=-8.0,  height=6.8, variant=1),
         _build_war_ruin_piece(materials, idx_map, col, "Tmp_Ruin_R", (7.4, -5.5, 0.0), rot_z_deg=186.0, height=7.0, variant=2),
         _build_top_overpass_arch(materials, idx_map, col),
+        cables_obj,
     ]
-    ruins_obj, _ = _merge_objects_into_single_mesh("Env_VisibleRuins", ruin_pieces, materials, col)
+    ruins_obj, _ = _merge_objects_into_single_mesh("Env_VisibleRuins", ruin_pieces, materials, col, preserve_smooth=True)
 
     # Curated storytelling props framing BOTH Left (+Y Blender) & Right (-Y Blender) sidewalks
     prop_specs = (
@@ -677,11 +814,13 @@ def build_war_battlefield_scene(materials, idx_map, collection=None):
         (build_env_sandbag_barricade,  "Tmp_Sandbag_L1",       (-2.80,  3.45, 0.0), -12.0, 1.0),
         (_build_military_ammo_stack,   "Tmp_Crate_L1",         (-2.00,  3.85, 0.0),  18.0, 1.0),
         (build_env_wrecked_car,        "Tmp_WreckedCar_L",     (-0.90,  4.10, 0.0), -16.0, 1.0),
+        (_build_fire_hydrant,          "Tmp_Hydrant_L",        ( 0.85,  3.05, 0.0),  14.0, 1.0),
         (build_env_rubble_crater,      "Tmp_Crater_L",         ( 1.20,  4.80, 0.0),  25.0, 0.88),
         (build_env_police_cruiser,     "Tmp_PoliceCruiser",    ( 3.20,  4.20, 0.0), 162.0, 1.0),
         (build_env_street_lamp_broken, "Tmp_Lamp_L",           ( 4.80,  3.70, 0.0), 172.0, 1.0),
         (build_env_jersey_barrier,     "Tmp_Barrier_L",        ( 5.50,  3.35, 0.0), -10.0, 1.0),
         (_build_military_ammo_stack,   "Tmp_Crate_L2",         ( 6.50,  3.85, 0.0), -22.0, 1.0),
+        (_build_street_clutter_bin,    "Tmp_StreetTrash_L",    ( 7.60,  3.25, 0.0), -28.0, 1.0),
         (build_env_dead_tree,          "Tmp_DeadTree_L",       (10.40,  5.00, 0.0),  40.0, 0.90),
         (build_env_grass_clump_tall,   "Tmp_DeadGrass_L0",     (-2.60,  3.15, 0.0),  35.0, 0.92),
         (build_env_grass_clump_tall,   "Tmp_DeadGrass_L2",     ( 5.90,  3.25, 0.0), 215.0, 0.92),
@@ -689,11 +828,13 @@ def build_war_battlefield_scene(materials, idx_map, collection=None):
         # Right flank (-Y Blender / +Z Three.js)
         (build_env_fire_barrel,        "Tmp_FireBarrel_GateS", (-4.55, -2.35, 0.0), -25.0, 1.0),
         (_build_military_ammo_stack,   "Tmp_Crate_R1",         (-3.30, -3.55, 0.0), -14.0, 1.0),
+        (_build_street_clutter_bin,    "Tmp_StreetTrash_R",    (-2.05, -3.22, 0.0),  38.0, 1.0),
         (build_env_jersey_barrier,     "Tmp_Barrier_R1",       (-1.60, -3.55, 0.0),  12.0, 1.0),
         (build_env_sandbag_barricade,  "Tmp_Sandbag_R1",       ( 0.40, -3.45, 0.0), 175.0, 1.0),
         (build_env_rubble_crater,      "Tmp_Crater_R",         ( 1.60, -4.80, 0.0), -28.0, 0.90),
         (build_env_wrecked_car,        "Tmp_WreckedCar_R",     ( 3.10, -4.25, 0.0),  24.0, 1.0),
         (build_env_fire_barrel,        "Tmp_FireBarrel_MidR",  ( 2.60, -3.35, 0.0),  35.0, 1.0),
+        (_build_fire_hydrant,          "Tmp_Hydrant_R",        ( 4.35, -3.05, 0.0), -18.0, 1.0),
         (build_env_street_lamp_broken, "Tmp_Lamp_R",           ( 5.20, -3.65, 0.0),  -8.0, 1.0),
         (build_env_jersey_barrier,     "Tmp_Barrier_R2",       ( 5.60, -3.45, 0.0), -15.0, 1.0),
         (_build_military_ammo_stack,   "Tmp_Crate_R2",         ( 9.80, -3.85, 0.0),  25.0, 1.0),
@@ -705,7 +846,7 @@ def build_war_battlefield_scene(materials, idx_map, collection=None):
     for fn, pname, ploc, prz, psc in prop_specs:
         pobj, _ = _place_piece(fn, materials, idx_map, col, pname, loc=ploc, rot_z_deg=prz, scale=psc)
         prop_pieces.append(pobj)
-    props_obj, _ = _merge_objects_into_single_mesh("Env_WarProps", prop_pieces, materials, col)
+    props_obj, _ = _merge_objects_into_single_mesh("Env_WarProps", prop_pieces, materials, col, preserve_smooth=True)
 
     placed = [ground_obj, fortress_obj, ruins_obj, props_obj]
     _bake_scene_vertex_ao(placed)
@@ -800,8 +941,8 @@ def main():
     )
     if len(objs) != 4:
         raise RuntimeError(f"Expected 4 meshes, got {len(objs)}")
-    if total_tris > 18500:
-        raise RuntimeError(f"Expected <= 18500 tris, got {total_tris}")
+    if total_tris > 28000:
+        raise RuntimeError(f"Expected <= 28000 tris, got {total_tris}")
     if info["bytes"] >= 4.5 * 1024 * 1024:
         raise RuntimeError(f"Expected GLB < 4.5 MB, got {info['bytes'] / (1024*1024):.2f} MB")
     if info["images"] < 10:

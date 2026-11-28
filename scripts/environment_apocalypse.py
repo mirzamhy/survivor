@@ -17,6 +17,7 @@ from mesh_utils import (
     add_cone,
     add_cylinder,
     apply_box_uvs,
+    apply_sharp_smooth_bmesh,
     finalize_mesh,
     loft_rings,
     ring_ellipse,
@@ -575,49 +576,301 @@ def build_env_dead_tree(materials, idx_map, collection=None, name="Env_Dead_Tree
 # ---------------------------------------------------------------------------
 # 4. STREET PROPS & TACTICAL COVER (5 Props)
 # ---------------------------------------------------------------------------
+def _add_car_wheel_profile(bm, wx, wy, wz, radius=0.33, width=0.22, camber=0.0,
+                           side_out=1.0, m_tire=0, m_rim=0, m_hub=0):
+    """Profiled 12-seg stylized car wheel: beveled tire tread, dished rim pocket, lug hub & 4 spokes."""
+    segs = 12
+    r_rim = radius * 0.58
+    r_inner_rim = radius * 0.48
+    hw = width * 0.5
+    s_in = -side_out
+    ca_c, sa_c = math.cos(camber), math.sin(camber)
+
+    def _wpt(y_off, rad, ang):
+        lx = math.cos(ang) * rad
+        lz = math.sin(ang) * rad
+        # Tilt around X axis for broken/deflated axle camber
+        ry = y_off * ca_c - lz * sa_c
+        rz = y_off * sa_c + lz * ca_c
+        return (wx + lx, wy + ry, wz + rz)
+
+    # Outer & inner tire tread rings (sidewall shoulder -> tread -> inside wall)
+    tire_stations = (
+        (side_out * (hw * 0.84), r_rim),
+        (side_out * hw,          radius * 0.90),
+        (side_out * (hw * 0.72), radius),
+        (s_in     * (hw * 0.72), radius),
+        (s_in     * hw,          radius * 0.90),
+        (s_in     * (hw * 0.84), r_rim),
+    )
+    tire_rings = [[_wpt(yo, rr, 2.0 * math.pi * k / segs) for k in range(segs)] for yo, rr in tire_stations]
+    loft_rings(bm, tire_rings, close_caps=(False, False), mat_idx=m_tire)
+
+    # Recessed alloy wheel dish on outside face + solid dark back disk on inside
+    dish_stations = (
+        (side_out * (hw * 0.84), r_rim),
+        (side_out * (hw * 0.36), r_inner_rim),
+        (side_out * (hw * 0.56), radius * 0.22),
+    )
+    dish_rings = [[_wpt(yo, rr, 2.0 * math.pi * k / segs) for k in range(segs)] for yo, rr in dish_stations]
+    loft_rings(bm, dish_rings, close_caps=(False, True), mat_idx=m_rim, cap_mat=m_hub)
+
+    back_ring = [_wpt(s_in * (hw * 0.84), r_rim, 2.0 * math.pi * k / segs) for k in range(segs)]
+    try:
+        bf = bm.faces.new([bm.verts.new(p) for p in back_ring])
+        bf.material_index = m_tire
+        bmesh.ops.recalc_face_normals(bm, faces=[bf])
+    except ValueError:
+        pass
+
+    # 4 recessed spoke bars across the rim dish for unmistakable silhouette read
+    for sk in range(4):
+        ang = sk * (math.pi * 0.5) + 0.39
+        p0 = _wpt(side_out * (hw * 0.54), radius * 0.16, ang)
+        p1 = _wpt(side_out * (hw * 0.62), r_rim * 0.92, ang)
+        add_cylinder(bm, p0, p1, 0.022, 0.018, segments=4, mat_idx=m_rim)
+
+
+def _build_sedan_topology(bm, m_body, m_door, m_roof, m_rust, m_metal, m_well, m_glass,
+                          m_tire, m_rim, m_light_f, m_light_r, m_beacon_r=0, m_beacon_b=0,
+                          is_police=False):
+    """Build procedural sedan/interceptor topology with wheel-arch cutouts, tumblehome cabin & interior."""
+    # Longitudinal lower stations: (x, z_bot, z_waist, z_top, half_w_top, is_arch_cutout)
+    stations = [
+        (-2.02, 0.38, 0.64, 0.84, 0.77, False),  # 0 rear tail
+        (-1.67, 0.34, 0.65, 0.85, 0.82, True),   # 1 rear arch back start
+        (-1.59, 0.55, 0.68, 0.85, 0.82, True),   # 2 rear arch shoulder back
+        (-1.43, 0.68, 0.75, 0.86, 0.82, True),   # 3 rear arch upper back
+        (-1.28, 0.72, 0.78, 0.86, 0.82, True),   # 4 rear arch crown
+        (-1.13, 0.68, 0.75, 0.86, 0.82, True),   # 5 rear arch upper front
+        (-0.97, 0.55, 0.68, 0.86, 0.82, True),   # 6 rear arch shoulder front
+        (-0.89, 0.34, 0.63, 0.86, 0.82, True),   # 7 rocker sill rear
+        (-0.08, 0.34, 0.63, 0.86, 0.82, False),  # 8 B-pillar door seam
+        ( 0.58, 0.34, 0.63, 0.85, 0.82, False),  # 9 A-pillar cowl
+        ( 0.89, 0.34, 0.63, 0.84, 0.82, True),   # 10 front arch back start
+        ( 0.97, 0.55, 0.68, 0.83, 0.82, True),   # 11 front arch shoulder back
+        ( 1.13, 0.68, 0.74, 0.82, 0.81, True),   # 12 front arch upper back
+        ( 1.28, 0.71, 0.76, 0.81, 0.81, True),   # 13 front arch crown
+        ( 1.43, 0.67, 0.73, 0.79, 0.80, True),   # 14 front arch upper front
+        ( 1.59, 0.54, 0.66, 0.77, 0.79, True),   # 15 front arch shoulder front
+        ( 1.67, 0.34, 0.61, 0.76, 0.78, True),   # 16 front valance corner
+        ( 2.02, 0.38, 0.58, 0.72, 0.73, False),  # 17 sloped front nose
+    ]
+
+    # Inner floorpan & chassis backbone backing wheel wells
+    add_box(bm, (0.0, 0.0, 0.36), (3.88, 1.06, 0.14), mat_idx=m_well)
+    # Dark inner wheel-well backing shells behind all 4 wheel cutouts
+    for ax in (-1.28, 1.28):
+        add_box(bm, (ax, 0.0, 0.56), (0.86, 1.08, 0.42), mat_idx=m_well)
+
+    def _side_y(st_idx, hw_top, z_val, is_bot=False):
+        if 7 <= st_idx <= 9 and not is_bot:
+            return hw_top + 0.035  # subtle muscular door barrel flare at waist
+        return hw_top + (0.025 if not is_bot else -0.015)
+
+    # Build sculpted left (+Y) and right (-Y) outer body flanks with arch openings
+    side_top_verts = {1: [], -1: []}
+    arch_indices = (list(range(1, 8)), list(range(10, 17)))
+
+    for sy in (-1.0, 1.0):
+        s_sign = 1 if sy > 0 else -1
+        cols = []
+        for idx, (sx, zb, zm, zt, hwt, _) in enumerate(stations):
+            yb = sy * _side_y(idx, hwt, zb, is_bot=True)
+            ym = sy * _side_y(idx, hwt, zm, is_bot=False)
+            yt = sy * hwt
+            vb = bm.verts.new((sx, yb, zb))
+            vm = bm.verts.new((sx, ym, zm))
+            vt = bm.verts.new((sx, yt, zt))
+            cols.append((vb, vm, vt))
+            side_top_verts[s_sign].append(vt)
+
+        for idx in range(len(stations) - 1):
+            is_door = 7 <= idx <= 8
+            mat_seg = m_door if is_door else (m_rust if (not is_police and idx in (13, 14) and sy < 0) else m_body)
+            a0, a1, a2 = cols[idx]
+            b0, b1, b2 = cols[idx + 1]
+            # Order winding so outward normal faces +/-Y
+            quads = ((a0, b0, b1, a1), (a1, b1, b2, a2)) if sy < 0 else ((b0, a0, a1, b1), (b1, a1, a2, b2))
+            for q in quads:
+                try:
+                    f = bm.faces.new(q)
+                    f.material_index = mat_seg
+                except ValueError:
+                    pass
+
+        # Extrude inner dark wheel-well pocket + flared eyebrow lip around each arch opening
+        for arch_grp in arch_indices:
+            inner_pts = []
+            flare_outer = []
+            flare_inner = []
+            ax_ctr = stations[arch_grp[3]][0]
+            az_ctr = 0.33
+            for k in arch_grp:
+                vb = cols[k][0]
+                vx, vy, vz = vb.co.x, vb.co.y, vb.co.z
+                inner_pts.append(bm.verts.new((vx, sy * 0.54, vz)))
+                dx, dz = vx - ax_ctr, vz - az_ctr
+                dl = max(0.05, math.hypot(dx, dz))
+                flare_outer.append(bm.verts.new((vx + (dx / dl) * 0.032, vy + sy * 0.036, max(0.34, vz + (dz / dl) * 0.032))))
+                flare_inner.append(vb)
+            for j in range(len(arch_grp) - 1):
+                i0, i1 = cols[arch_grp[j]][0], cols[arch_grp[j + 1]][0]
+                w0, w1 = inner_pts[j], inner_pts[j + 1]
+                f_q = (i0, w0, w1, i1) if sy < 0 else (w0, i0, i1, w1)
+                try:
+                    fw = bm.faces.new(f_q)
+                    fw.material_index = m_well
+                except ValueError:
+                    pass
+                o0, o1 = flare_outer[j], flare_outer[j + 1]
+                l0, l1 = flare_inner[j], flare_inner[j + 1]
+                fl_q = (o0, o1, l1, l0) if sy < 0 else (o1, o0, l0, l1)
+                try:
+                    ff = bm.faces.new(fl_q)
+                    ff.material_index = m_rust if (not is_police and ax_ctr > 0 and sy < 0) else m_body
+                except ValueError:
+                    pass
+
+        # Rocker sill bar & 2 side door handles per side
+        add_box(bm, (0.0, sy * 0.81, 0.34), (1.76, 0.06, 0.07), mat_idx=m_metal)
+        for hx in (-0.36, 0.24):
+            add_box(bm, (hx, sy * 0.86, 0.72), (0.14, 0.035, 0.04), mat_idx=m_metal)
+
+    # Bridge top deck from trunk to hood + rear & front end fascias
+    l_tops = side_top_verts[1]
+    r_tops = side_top_verts[-1]
+    for idx in range(len(stations) - 1):
+        # Leave central hood engine bay recessed under popped hood for non-police wrecked car
+        q_top = (r_tops[idx], r_tops[idx + 1], l_tops[idx + 1], l_tops[idx])
+        m_top = m_well if (not is_police and 10 <= idx <= 15) else (m_body if idx < 7 or idx >= 9 else m_well)
+        try:
+            ft = bm.faces.new(q_top)
+            ft.material_index = m_top
+        except ValueError:
+            pass
+
+    # Rear & front vertical tail/nose fascia plates
+    try:
+        # Rear plate
+        r_v0 = bm.verts.new((-2.02, -0.76, 0.38))
+        r_v1 = bm.verts.new((-2.02,  0.76, 0.38))
+        fb = bm.faces.new((r_v0, r_tops[0], l_tops[0], r_v1))
+        fb.material_index = m_body
+        # Front nose fascia
+        f_v0 = bm.verts.new((2.02, -0.72, 0.38))
+        f_v1 = bm.verts.new((2.02,  0.72, 0.38))
+        fn = bm.faces.new((f_v1, l_tops[-1], r_tops[-1], f_v0))
+        fn.material_index = m_body
+    except ValueError:
+        pass
+
+    # Recessed front radiator grille + 3 horizontal steel grille slats + recessed headlight/taillight buckets
+    add_box(bm, (2.01, 0.0, 0.56), (0.05, 0.90, 0.22), mat_idx=m_well)
+    for gz in (0.50, 0.56, 0.62):
+        add_box(bm, (2.035, 0.0, gz), (0.025, 0.86, 0.024), mat_idx=m_metal)
+    for hy_s in (-1.0, 1.0):
+        # Front recessed headlight bezel & lens
+        add_box(bm, (2.01, hy_s * 0.57, 0.59), (0.05, 0.26, 0.14), mat_idx=m_well)
+        add_box(bm, (2.03, hy_s * 0.57, 0.59), (0.025, 0.21, 0.10), mat_idx=m_light_f)
+        # Rear taillight bezel & lens
+        add_box(bm, (-2.01, hy_s * 0.58, 0.66), (0.05, 0.28, 0.14), mat_idx=m_well)
+        add_box(bm, (-2.03, hy_s * 0.58, 0.66), (0.025, 0.24, 0.10), mat_idx=m_light_r)
+
+    # Engine block inside open bay + popped crooked hood (or buckled squad hood)
+    if not is_police:
+        add_box(bm, (1.36, 0.0, 0.72), (0.66, 0.68, 0.24), mat_idx=m_metal)
+        add_box(bm, (1.34, 0.0, 0.86), (0.52, 0.38, 0.08), mat_idx=m_rust)
+        add_box(bm, (1.34, 0.0, 0.93), (1.12, 1.46, 0.045), rot=(0.02, -0.17, 0.0), bevel=0.015, mat_idx=m_rust)
+    else:
+        add_box(bm, (1.34, 0.0, 0.84), (1.12, 1.46, 0.045), rot=(0.0, -0.06, 0.0), bevel=0.015, mat_idx=m_body)
+
+    # Contoured front & rear bumpers + rusted tailpipe
+    add_box(bm, ( 2.09, 0.0, 0.41), (0.15, 1.64, 0.15), rot=(0.04 if not is_police else 0.0, 0.0, -0.02), bevel=0.022, mat_idx=m_metal)
+    add_box(bm, (-2.09, 0.0, 0.41), (0.15, 1.66, 0.15), rot=(-0.03 if not is_police else 0.0, 0.0, 0.02), bevel=0.022, mat_idx=m_metal)
+    add_cylinder(bm, (-1.85, -0.52, 0.32), (-2.16, -0.54, 0.30), 0.042, 0.045, segments=6, mat_idx=m_rust)
+
+    # 3D Interior silhouette inside open cabin (dashboard, steering wheel, front seats & rear bench)
+    add_box(bm, (0.42, 0.0, 0.89), (0.34, 1.32, 0.18), mat_idx=m_well)
+    add_cylinder(bm, (0.38, 0.34, 0.93), (0.24, 0.34, 1.02), 0.11, 0.11, segments=8, mat_idx=m_well)
+    for sy_off in (-0.34, 0.34):
+        add_box(bm, (-0.18, sy_off, 0.98), (0.14, 0.42, 0.46), rot=(0.0, -0.18, 0.0), bevel=0.02, mat_idx=m_well)
+    add_box(bm, (-0.86, 0.0, 0.96), (0.22, 1.24, 0.42), rot=(0.0, -0.14, 0.0), mat_idx=m_well)
+
+    # Tapered Cabin Roof & Sculpted A / B / C Pillars (~78% Tumblehome inward slope)
+    add_box(bm, (-0.36, 0.0, 1.33), (1.36, 1.26, 0.08), bevel=0.025, taper_top=(0.94, 0.92), mat_idx=m_roof)
+    # Contoured pillar beams connecting beltline (half_w=0.79, z=0.84) -> roof rail (half_w=0.61, z=1.32)
+    pillar_specs = (
+        # A-pillars (sloped rearward)
+        (( 0.62, -0.77, 0.84), ( 0.24, -0.60, 1.31), 0.055, m_body),
+        (( 0.62,  0.77, 0.84), ( 0.24,  0.60, 1.31), 0.055, m_body),
+        # B-pillars
+        ((-0.14, -0.78, 0.85), (-0.18, -0.61, 1.31), 0.050, m_door),
+        ((-0.14,  0.78, 0.85), (-0.18,  0.61, 1.31), 0.050, m_door),
+        # Thick C-pillar sail beams
+        ((-1.26, -0.77, 0.84), (-0.98, -0.60, 1.31), 0.075, m_body),
+        ((-1.26,  0.77, 0.84), (-0.98,  0.60, 1.31), 0.075, m_body),
+    )
+    for p0, p1, rad, mat_p in pillar_specs:
+        add_cylinder(bm, p0, p1, rad, rad * 0.88, segments=4, mat_idx=mat_p)
+
+    # Left & right side mirrors + windshield wipers + shattered corner windshield glass
+    for sy in (-1.0, 1.0):
+        add_box(bm, (0.52, sy * 0.83, 0.91), (0.08, 0.09, 0.04), mat_idx=m_metal)
+        add_box(bm, (0.50, sy * 0.90, 0.93), (0.11, 0.13, 0.09), bevel=0.015, mat_idx=m_body)
+    for wy_w in (-0.30, 0.26):
+        add_cylinder(bm, (0.64, wy_w, 0.87), (0.48, wy_w + 0.22, 1.05), 0.012, 0.010, segments=4, mat_idx=m_metal)
+    add_box(bm, (0.45, -0.44, 0.97), (0.025, 0.42, 0.24), rot=(0.0, -0.48, 0.0), taper_top=(0.5, 0.3), mat_idx=m_glass)
+    add_box(bm, (0.45,  0.46, 1.15), (0.025, 0.34, 0.18), rot=(0.0, -0.48, 0.0), taper_top=(0.5, 0.4), mat_idx=m_glass)
+
+    # 4 Profiled Wheels seated cleanly inside the wheel-arch cutouts
+    wheel_specs = (
+        ( 1.28, -0.75, 0.16 if not is_police else 0.0, -1.0),
+        ( 1.28,  0.75, 0.0, 1.0),
+        (-1.28, -0.75, 0.0, -1.0),
+        (-1.28,  0.75, 0.0, 1.0),
+    )
+    for wx, wy, camber, s_out in wheel_specs:
+        off_z = 0.06 * math.sin(abs(camber)) if camber else 0.0
+        _add_car_wheel_profile(bm, wx, wy, 0.33 + off_z, radius=0.33, width=0.22, camber=camber,
+                               side_out=s_out, m_tire=m_tire, m_rim=m_rim, m_hub=m_metal)
+
+    # Police Patrol Hardware (open steel push-bumper ram bar, sculpted roof lightbar, spotlight & whip antenna)
+    if is_police:
+        for py in (-0.36, 0.36):
+            add_box(bm, (2.18, py, 0.54), (0.09, 0.07, 0.46), bevel=0.012, mat_idx=m_metal)
+            add_box(bm, (2.15, py * 1.52, 0.56), (0.06, 0.28, 0.06), mat_idx=m_metal)
+        for pz in (0.46, 0.68):
+            add_cylinder(bm, (2.18, -0.44, pz), (2.18, 0.44, pz), 0.032, 0.032, segments=6, mat_idx=m_metal)
+        # Roof lightbar mounting bridge + beveled red / white / blue strobes
+        add_box(bm, (-0.16,  0.00, 1.39), (0.20, 1.12, 0.05), mat_idx=m_metal)
+        add_box(bm, (-0.16, -0.34, 1.44), (0.18, 0.40, 0.09), bevel=0.015, mat_idx=m_beacon_r)
+        add_box(bm, (-0.16,  0.34, 1.44), (0.18, 0.40, 0.09), bevel=0.015, mat_idx=m_beacon_b)
+        add_box(bm, (-0.16,  0.00, 1.44), (0.18, 0.22, 0.09), mat_idx=m_roof)
+        # A-pillar spotlight & rear whip antenna
+        add_cylinder(bm, (0.52, 0.78, 1.02), (0.64, 0.85, 1.05), 0.065, 0.075, segments=6, mat_idx=m_metal)
+        add_cylinder(bm, (-1.62, 0.68, 0.85), (-1.78, 0.72, 1.72), 0.014, 0.006, segments=4, mat_idx=m_metal)
+
+
 def build_env_wrecked_car(materials, idx_map, collection=None, name="Env_Wrecked_Car"):
-    """4.3m x 1.85m x 1.42m abandoned rusted sedan: dented chassis, popped hood, shattered windows & 4 wheels."""
+    """4.3m x 1.85m x 1.42m stylized apocalypse sedan with wheel-arch cutouts, popped hood & dished wheels."""
     bm = bmesh.new()
     m_paint = idx_map["Mat_Env_CarPaintFaded"]
     m_rust = idx_map["Mat_Env_RustHeavy"]
     m_metal = idx_map["Mat_Env_MetalScrap"]
     m_glass = idx_map["Mat_Env_GlassBroken"]
     m_tire = idx_map["Mat_BootSole"]
+    m_well = idx_map["Mat_Env_ConcreteDark"]
+    m_amber = idx_map["Mat_Env_BarrelRed"]
 
-    # Grounded tire radius 0.34 -> wheel centers Z=0.33, chassis floor Z=0.36
-    # Underbody chassis rails & engine bay floor
-    add_box(bm, (0.0, 0.0, 0.36), (3.95, 1.56, 0.14), mat_idx=m_metal)
-    # Main lower sedan body (rear trunk to front fender, along X: -2.02..+2.02)
-    add_box(bm, (0.00, 0.0, 0.62), (4.04, 1.72, 0.44), bevel=0.04, taper_top=(0.96, 0.94), mat_idx=m_paint)
-    # Rusting doors & front grille / headlights
-    add_box(bm, (-0.10, -0.87, 0.62), (1.85, 0.04, 0.36), mat_idx=m_rust)
-    add_box(bm, ( 0.05,  0.87, 0.62), (1.75, 0.04, 0.36), mat_idx=m_rust)
-    add_box(bm, ( 2.02,  0.00, 0.62), (0.06, 1.24, 0.24), mat_idx=m_metal)
-    # Popped engine hood ajar at windshield hinge (x=0.86..1.90) & exposed engine block
-    add_box(bm, (1.36, 0.0, 0.93), (1.04, 1.54, 0.05), rot=(0.0, -0.18, 0.0), mat_idx=m_rust)
-    add_box(bm, (1.38, 0.0, 0.72), (0.62, 0.72, 0.24), mat_idx=m_metal)
-
-    # Cabin roof & A/B/C pillars
-    add_box(bm, (-0.38, 0.0, 1.32), (1.68, 1.46, 0.09), rot=(0.02, -0.02, 0.0), bevel=0.02, mat_idx=m_paint)
-    for px, py, ry in ((0.42, -0.68, -0.38), (0.42, 0.68, -0.38), (-1.15, -0.68, 0.35), (-1.15, 0.68, 0.35), (-0.35, -0.68, 0.0), (-0.35, 0.68, 0.0)):
-        add_box(bm, (px, py, 1.07), (0.09, 0.08, 0.52), rot=(0.0, ry, 0.0), mat_idx=m_paint)
-
-    # Shattered windshield corner shards
-    add_box(bm, (0.46, -0.44, 0.96), (0.03, 0.42, 0.24), rot=(0.0, -0.38, 0.0), taper_top=(0.5, 0.3), mat_idx=m_glass)
-    add_box(bm, (0.46,  0.48, 1.14), (0.03, 0.36, 0.18), rot=(0.0, -0.38, 0.0), taper_top=(0.5, 0.4), mat_idx=m_glass)
-
-    # Crooked front & rear bumpers + rusted exhaust pipe
-    add_box(bm, ( 2.08, 0.0, 0.44), (0.14, 1.76, 0.16), rot=(0.06, 0.0, -0.04), mat_idx=m_metal)
-    add_box(bm, (-2.08, 0.0, 0.42), (0.14, 1.74, 0.15), rot=(-0.05, 0.0, 0.03), mat_idx=m_metal)
-
-    # 4 Wheels (front-right wheel tilted/deflated)
-    for wx, wy, tilted in ((1.28, -0.82, 0.12), (1.28, 0.82, 0.0), (-1.28, -0.82, 0.0), (-1.28, 0.82, 0.0)):
-        r = 0.33
-        off = 0.08 * math.sin(tilted) if tilted else 0.0
-        add_cylinder(bm, (wx, wy - 0.12, r), (wx, wy + 0.12, r + off), r, r, segments=10, mat_idx=m_tire)
-        add_cylinder(bm, (wx, wy - 0.13, r), (wx, wy + 0.13, r + off), 0.16, 0.16, segments=8, mat_idx=m_rust)
-
-    obj, tris = finalize_mesh(name, bm, materials, collection=collection)
+    _build_sedan_topology(
+        bm,
+        m_body=m_paint, m_door=m_rust, m_roof=m_paint, m_rust=m_rust,
+        m_metal=m_metal, m_well=m_well, m_glass=m_glass, m_tire=m_tire,
+        m_rim=m_rust, m_light_f=m_glass, m_light_r=m_amber, is_police=False,
+    )
+    apply_sharp_smooth_bmesh(bm, angle_deg=38.0)
+    obj, tris = finalize_mesh(name, bm, materials, collection=collection, preserve_smooth=True)
     apply_box_uvs(obj, tex_scale=0.85)
     return obj, tris
 
@@ -756,53 +1009,26 @@ def build_env_fire_barrel(materials, idx_map, collection=None, name="Env_FireBar
 
 
 def build_env_police_cruiser(materials, idx_map, collection=None, name="Env_Police_Cruiser"):
-    """4.35m x 1.88m x 1.54m wrecked black-and-white police interceptor with push-bumper & roof lightbar."""
+    """4.35m x 1.88m x 1.54m stylized wrecked black-and-white police interceptor with ram push-bumper & wheel arches."""
     bm = bmesh.new()
     m_white = idx_map["Mat_Env_PoliceWhite"]
     m_dark = idx_map["Mat_Env_MetalScrap"]
     m_rust = idx_map["Mat_Env_RustHeavy"]
     m_glass = idx_map["Mat_Env_GlassBroken"]
     m_tire = idx_map["Mat_BootSole"]
+    m_well = idx_map["Mat_Env_ConcreteDark"]
     m_red = idx_map["Mat_Env_BeaconRed"]
     m_blue = idx_map["Mat_Env_BeaconBlue"]
 
-    # Chassis & two-tone squad car lower body (black hood/trunk/fenders + white doors)
-    add_box(bm, (0.0, 0.0, 0.36), (3.98, 1.56, 0.14), mat_idx=m_dark)
-    add_box(bm, (0.00, 0.0, 0.62), (4.08, 1.72, 0.44), bevel=0.04, taper_top=(0.96, 0.94), mat_idx=m_dark)
-    # White patrol side doors & white cabin roof
-    add_box(bm, (-0.18, -0.865, 0.62), (1.76, 0.05, 0.38), mat_idx=m_white)
-    add_box(bm, (-0.18,  0.865, 0.62), (1.76, 0.05, 0.38), mat_idx=m_white)
-    # Dented rusting front left fender & popped hood
-    add_box(bm, (1.36, 0.0, 0.90), (1.02, 1.54, 0.05), rot=(0.0, -0.14, 0.0), mat_idx=m_dark)
-    add_box(bm, (1.42, -0.78, 0.66), (0.88, 0.16, 0.32), rot=(0.05, 0.0, -0.06), mat_idx=m_rust)
-
-    # White squad cabin roof + B/C pillars
-    add_box(bm, (-0.36, 0.0, 1.32), (1.68, 1.46, 0.09), bevel=0.02, mat_idx=m_white)
-    for px, py, ry in ((0.42, -0.68, -0.38), (0.42, 0.68, -0.38), (-1.14, -0.68, 0.35), (-1.14, 0.68, 0.35), (-0.34, -0.68, 0.0), (-0.34, 0.68, 0.0)):
-        add_box(bm, (px, py, 1.07), (0.09, 0.08, 0.52), rot=(0.0, ry, 0.0), mat_idx=m_white if abs(px + 0.34) < 0.1 else m_dark)
-
-    # Shattered windshield shards
-    add_box(bm, (0.46, -0.42, 0.98), (0.03, 0.42, 0.24), rot=(0.0, -0.38, 0.0), taper_top=(0.5, 0.3), mat_idx=m_glass)
-    add_box(bm, (0.46,  0.46, 1.12), (0.03, 0.34, 0.18), rot=(0.0, -0.38, 0.0), taper_top=(0.5, 0.4), mat_idx=m_glass)
-
-    # Roof emergency lightbar (crimson red left + cobalt blue right + steel bridge)
-    add_box(bm, (-0.16,  0.00, 1.41), (0.20, 1.18, 0.06), mat_idx=m_dark)
-    add_box(bm, (-0.16, -0.34, 1.45), (0.18, 0.42, 0.10), bevel=0.015, mat_idx=m_red)
-    add_box(bm, (-0.16,  0.34, 1.45), (0.18, 0.42, 0.10), bevel=0.015, mat_idx=m_blue)
-    add_box(bm, (-0.16,  0.00, 1.45), (0.18, 0.22, 0.10), mat_idx=m_white)
-
-    # Heavy police steel push-bumper + rear bumper
-    add_box(bm, (2.12, 0.0, 0.54), (0.16, 1.15, 0.46), mat_idx=m_dark)
-    add_box(bm, (2.08, 0.0, 0.42), (0.14, 1.76, 0.16), mat_idx=m_dark)
-    add_box(bm, (-2.08, 0.0, 0.42), (0.14, 1.74, 0.15), mat_idx=m_dark)
-
-    # 4 Wheels
-    for wx, wy, off in ((1.28, -0.82, 0.0), (1.28, 0.82, 0.03), (-1.28, -0.82, 0.0), (-1.28, 0.82, 0.0)):
-        r = 0.33
-        add_cylinder(bm, (wx, wy - 0.12, r), (wx, wy + 0.12, r + off), r, r, segments=10, mat_idx=m_tire)
-        add_cylinder(bm, (wx, wy - 0.13, r), (wx, wy + 0.13, r + off), 0.16, 0.16, segments=8, mat_idx=m_dark)
-
-    obj, tris = finalize_mesh(name, bm, materials, collection=collection)
+    _build_sedan_topology(
+        bm,
+        m_body=m_dark, m_door=m_white, m_roof=m_white, m_rust=m_rust,
+        m_metal=m_dark, m_well=m_well, m_glass=m_glass, m_tire=m_tire,
+        m_rim=m_dark, m_light_f=m_glass, m_light_r=m_red,
+        m_beacon_r=m_red, m_beacon_b=m_blue, is_police=True,
+    )
+    apply_sharp_smooth_bmesh(bm, angle_deg=38.0)
+    obj, tris = finalize_mesh(name, bm, materials, collection=collection, preserve_smooth=True)
     apply_box_uvs(obj, tex_scale=0.85)
     return obj, tris
 

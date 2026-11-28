@@ -223,6 +223,7 @@ MATERIAL_SPECS = [
     ("Mat_Env_MedCanvas",       "#C6CEC4", 0.88, 0.00),
     ("Mat_Env_MedCross",        "#BA2626", 0.78, 0.00),
     ("Mat_Env_CrateGreen",      "#3E4D33", 0.80, 0.08),
+    ("Mat_Env_UrbanTrim",       "#6A6E72", 0.78, 0.22),
 
     # War-Torn Fortress & Matte Brown Earth Kit
     ("Mat_Env_MudWet",          "#402E20", 0.88, 0.00),

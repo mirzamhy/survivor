@@ -13,8 +13,20 @@ from mutant_textures import (
 )
 
 ENV_GROUND_TEX_SIZE = 512
-ENV_PROP_TEX_SIZE = 256
+ENV_ASPHALT_TEX_SIZE = 256
+ENV_ARCH_TEX_SIZE = 160
+ENV_PROP_TEX_SIZE = 128
 _ENV_TEX_CACHE = {}
+
+
+def _tex_size_for_arch(arch):
+    if arch == "mud_wet":
+        return ENV_GROUND_TEX_SIZE
+    if arch in ("asphalt_cracked", "urban_trim"):
+        return ENV_ASPHALT_TEX_SIZE
+    if arch in ("concrete_cracked", "brick_ruined"):
+        return ENV_ARCH_TEX_SIZE
+    return ENV_PROP_TEX_SIZE
 
 
 def _ensure_packed_env_image(name, rgba_2d, tex_size, colorspace="sRGB"):
@@ -37,7 +49,7 @@ def _ensure_packed_env_image(name, rgba_2d, tex_size, colorspace="sRGB"):
 
 
 def _generate_env_archetype(arch, mat_name, base_hex, base_roughness):
-    n = ENV_GROUND_TEX_SIZE if arch == "mud_wet" else ENV_PROP_TEX_SIZE
+    n = _tex_size_for_arch(arch)
     cache_key = (arch, mat_name, n)
     if cache_key in _ENV_TEX_CACHE:
         return _ENV_TEX_CACHE[cache_key]
@@ -261,6 +273,26 @@ def _generate_env_archetype(arch, mat_name, base_hex, base_roughness):
         rough_map = np.clip(0.56 - 0.28 * vein - 0.12 * fbm_a, 0.24, 0.66)
         norm_rgba = _height_to_normal_rgba(height, strength=3.6)
 
+    elif arch == "urban_trim":
+        # Weathered urban industrial metal louver, shop shutter ribs, rivets, vents & grime (tiles cleanly under box UV)
+        fbm_a = _periodic_fbm(n, 5, seed=983)
+        fbm_b = _periodic_fbm(n, 4, seed=991)
+        louver_wave = np.sin(gy * 2.0 * np.pi * 16.0)
+        louver_groove = np.clip(1.0 - np.abs(louver_wave) / 0.28, 0.0, 1.0)
+        panel_seam_x = np.clip(1.0 - np.abs((gx * 2.0) % 1.0 - 0.03) / 0.025, 0.0, 1.0)
+        panel_seam_y = np.clip(1.0 - np.abs((gy * 2.0) % 1.0 - 0.03) / 0.025, 0.0, 1.0)
+        seam_mask = np.maximum(panel_seam_x, panel_seam_y)
+        rust_bleed = np.clip((fbm_a * 0.65 + fbm_b * 0.35 - 0.48) / 0.40, 0.0, 1.0)
+        grime = np.clip((fbm_b - 0.52) / 0.48, 0.0, 1.0)
+
+        trim_base = _mix(_c("#484D53"), _c("#6C7278"), 0.55 * fbm_b + 0.45 * (0.5 + 0.5 * louver_wave))
+        rgb = _mix(trim_base, _c("#6E3A22"), rust_bleed * 0.52)
+        rgb = _mix(rgb, _c("#222427"), louver_groove * 0.42 + seam_mask * 0.65 + grime * 0.28)
+
+        height = np.clip(0.56 + 0.20 * louver_wave - 0.26 * louver_groove - 0.32 * seam_mask - 0.10 * rust_bleed, 0.0, 1.0)
+        rough_map = np.clip(0.68 + 0.22 * rust_bleed + 0.08 * grime, 0.62, 0.94)
+        norm_rgba = _height_to_normal_rgba(height, strength=2.8)
+
     else:  # grass_organic (mottled foliage & dried vegetation without artificial stripe bands)
         fbm_a = _periodic_fbm(n, 5, seed=701)
         fbm_b = _periodic_fbm(n, 4, seed=709)
@@ -320,6 +352,7 @@ ENV_MAT_TEX_MAP = {
     "Mat_Env_MudWet":          ("mud_wet",          0.65, 0.18),
     "Mat_Env_FortressSteel":   ("fortress_steel",   0.72, 0.30),
     "Mat_Env_BarbedWire":      ("fortress_steel",   0.68, 0.32),
+    "Mat_Env_UrbanTrim":       ("urban_trim",       0.70, 0.22),
     "Mat_Env_HiveFlesh":       ("hive_organic",     0.85, 0.32),
 }
 

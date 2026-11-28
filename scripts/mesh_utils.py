@@ -271,6 +271,7 @@ def triangulate_symmetric(bm):
     for f in quads:
         v0, v1, v2, v3 = f.verts[0], f.verts[1], f.verts[2], f.verts[3]
         mat_idx = f.material_index
+        was_smooth = f.smooth
         d02 = (v2.co - v0.co).length_squared
         d13 = (v3.co - v1.co).length_squared
 
@@ -288,10 +289,28 @@ def triangulate_symmetric(bm):
             try:
                 nf = bm.faces.new(tri)
                 nf.material_index = mat_idx
+                nf.smooth = was_smooth
             except ValueError:
                 pass
 
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+
+
+def apply_sharp_smooth_bmesh(bm, angle_deg=38.0):
+    """Enable smooth shading across gentle curves while splitting sharp panel creases and material seams."""
+    bm.normal_update()
+    for f in bm.faces:
+        f.smooth = True
+    thresh = math.radians(angle_deg)
+    sharp_edges = []
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            if f0.material_index != f1.material_index or e.calc_face_angle(0.0) > thresh:
+                sharp_edges.append(e)
+    if sharp_edges:
+        bmesh.ops.split_edges(bm, edges=sharp_edges)
+    bm.normal_update()
 
 
 def add_cloth_creases(bm, verts, strength=0.003, seed=42):
@@ -322,8 +341,8 @@ def count_tris(obj):
     return sum(max(1, len(p.vertices) - 2) for p in obj.data.polygons)
 
 
-def finalize_mesh(name, bm, materials, collection=None, triangulate=True):
-    """Convert BMesh to a pure-triangle flat-shaded Blender mesh object."""
+def finalize_mesh(name, bm, materials, collection=None, triangulate=True, preserve_smooth=False):
+    """Convert BMesh to a pure-triangle Blender mesh object (flat-shaded unless preserve_smooth=True)."""
     if triangulate:
         triangulate_symmetric(bm)
     bm.normal_update()
@@ -334,9 +353,9 @@ def finalize_mesh(name, bm, materials, collection=None, triangulate=True):
     for m in materials:
         mesh.materials.append(m)
 
-    # Crisp faceted low-poly shading
-    for poly in mesh.polygons:
-        poly.use_smooth = False
+    if not preserve_smooth:
+        for poly in mesh.polygons:
+            poly.use_smooth = False
 
     obj = bpy.data.objects.new(name, mesh)
     if collection is None:
