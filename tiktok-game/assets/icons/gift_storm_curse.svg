@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="st-cloud" x1="12" y1="10" x2="52" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="55%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="st-bolt" x1="28" y1="26" x2="40" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 35H47C51.5 35 55 31.6 55 27.2C55 23.1 51.9 19.8 47.8 19.3C46.5 13 40.8 8.5 34 8.5C27.5 8.5 22 12.6 20.4 18.6C14.6 19.2 10 23.8 10 29.4C10 32.8 13.4 35 18 35Z" fill="url(#st-cloud)" stroke="#020617" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M21 18C24 14 29 12 34 12" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+  <path d="M34 26L23 41H32L27 57L43 38H34L39 26H34Z" fill="url(#st-bolt)" stroke="#422006" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M16 42L13 50M21 44L18 52M46 42L43 50M51 40L48 48" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cap-dome" x1="14" y1="14" x2="48" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f43f5e"/>
+      <stop offset="55%" stop-color="#be123c"/>
+      <stop offset="100%" stop-color="#4c0519"/>
+    </linearGradient>
+    <linearGradient id="cap-brim" x1="22" y1="34" x2="58" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="52" rx="22" ry="4" fill="#000" opacity="0.35"/>
+  <circle cx="30" cy="14" r="3" fill="#1e293b" stroke="#020617" stroke-width="1.5"/>
+  <path d="M10 38C10 23.5 19.5 15 31 15C42.5 15 48.5 22.5 49.5 36.5L10 38Z" fill="url(#cap-dome)" stroke="#4c0519" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M30 15.5C34 21 35 28 35 37" stroke="#881337" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M23 36C34 34 49 34.5 56.5 40.5C58 41.8 57.5 44.5 54 45.2C44 47.2 31 44.2 21 40.5L23 36Z" fill="url(#cap-brim)" stroke="#020617" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M10 37.5C14.5 42.5 23 42.5 28 40L24 35.5L10 37.5Z" fill="#1e293b" stroke="#020617" stroke-width="1.5"/>
+  <polygon points="39,24 44,29 39,34 34,29" fill="#0f172a" stroke="#facc15" stroke-width="1.5"/>
+  <circle cx="39" cy="29" r="1.8" fill="#84cc16"/>
+  <path d="M16 25C19 20.5 24 18 28 17.5" stroke="#fda4af" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+</svg>

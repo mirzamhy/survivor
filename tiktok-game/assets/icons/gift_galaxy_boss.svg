@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="gal-bg" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#3b0764" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gal-planet" cx="35%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#f0abfc"/>
+      <stop offset="45%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#4c1d95"/>
+    </radialGradient>
+    <linearGradient id="gal-ring" x1="8" y1="42" x2="56" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="50%" stop-color="#f472b6"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="28" fill="url(#gal-bg)"/>
+  <path d="M9 39C7 34 16 26 29 21C42 16 54 17 56 22" stroke="url(#gal-ring)" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+  <circle cx="32" cy="32" r="15.5" fill="url(#gal-planet)" stroke="#2e1065" stroke-width="1.8"/>
+  <path d="M22 25C25 21 30 19 35 19" stroke="#fae8ff" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+  <path d="M56 22C58 27 49 36 36 41C23 46 11 45 9 39" stroke="url(#gal-ring)" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M55 24C51 30 42 36 32 40" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.72"/>
+  <path d="M16 14L17.3 17.2L20.5 18.5L17.3 19.8L16 23L14.7 19.8L11.5 18.5L14.7 17.2Z" fill="#fde047"/>
+  <path d="M48 46L49 48.5L51.5 49.5L49 50.5L48 53L47 50.5L44.5 49.5L47 48.5Z" fill="#67e8f9"/>
+  <circle cx="49" cy="13" r="2" fill="#f9a8d4"/>
+</svg>

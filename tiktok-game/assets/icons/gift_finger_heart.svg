@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="fh-heart" cx="35%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#ff8fa3"/>
+      <stop offset="50%" stop-color="#f43f5e"/>
+      <stop offset="100%" stop-color="#9f1239"/>
+    </radialGradient>
+    <linearGradient id="fh-skin" x1="20" y1="26" x2="42" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="40%" stop-color="#fdba74"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+    <radialGradient id="fh-aura" cx="50%" cy="22%" r="42%">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="34" cy="18" r="20" fill="url(#fh-aura)"/>
+  <path d="M34 12C32 9 27 8.5 25 12C23 15.5 26 20 34 26C42 20 45 15.5 43 12C41 8.5 36 9 34 12Z" fill="url(#fh-heart)" stroke="#4c0519" stroke-width="1.6" stroke-linejoin="round"/>
+  <ellipse cx="28" cy="13" rx="1.6" ry="2.6" transform="rotate(-24 28 13)" fill="#fff" opacity="0.62"/>
+  <path d="M23 36V48C23 53.5 27.5 57 33 57H37.5C43 57 46.5 53.2 46.5 47.5V39.5C46.5 37.2 44.5 36 42.5 36.8C41.8 35.1 39.8 34.4 38 35.4C37.2 33.8 34.8 33.4 33 34.8L38 25.5C39.2 23.2 38.4 20.5 36.2 19.6C34 18.7 31.5 19.8 30.2 22.2L25.5 31.5L21 25.5C19.6 23.6 16.8 23.4 15.2 25C13.6 26.6 13.8 29.2 15.6 31.2L23 39" fill="url(#fh-skin)" stroke="#431407" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 38.5L32.5 32.5C34.2 31.3 36.5 32.2 36.5 34.3C36.5 35.8 35.5 37.2 33.6 38.2L27.5 41.2" fill="url(#fh-skin)" stroke="#431407" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19 13L20.2 15.8L23 17L20.2 18.2L19 21L17.8 18.2L15 17L17.8 15.8Z" fill="#fde047"/>
+  <circle cx="49" cy="14" r="2" fill="#fda4af"/>
+</svg>

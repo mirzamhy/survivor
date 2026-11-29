@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="rose-glow" cx="50%" cy="38%" r="45%">
+      <stop offset="0%" stop-color="#ff2e63" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#ff2e63" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rose-stem" x1="32" y1="34" x2="32" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+    <linearGradient id="rose-leaf" x1="16" y1="36" x2="46" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <radialGradient id="rose-outer" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ff5c8a"/>
+      <stop offset="55%" stop-color="#e11d48"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </radialGradient>
+    <linearGradient id="rose-inner" x1="22" y1="12" x2="44" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fda4af"/>
+      <stop offset="40%" stop-color="#f43f5e"/>
+      <stop offset="100%" stop-color="#9f1239"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="28" r="26" fill="url(#rose-glow)"/>
+  <path d="M32 34C32 42 31 50 32 58" stroke="url(#rose-stem)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M31 44C23 44 17 40 16 35C22 35 28 38 31 44Z" fill="url(#rose-leaf)" stroke="#052e16" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M33 48C41 47 47 43 49 37C42 37 36 41 33 48Z" fill="url(#rose-leaf)" stroke="#052e16" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M25 34L32 39L39 34L35 32H29L25 34Z" fill="#16a34a" stroke="#052e16" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M19 21C17 29 22 37 32 37C42 37 47 29 45 21C44 15 39 11 32 11C25 11 20 15 19 21Z" fill="url(#rose-outer)" stroke="#4c0519" stroke-width="1.8"/>
+  <path d="M22 18C22 12 31 9 37 13C42 16 42 25 34 29C27 32 21 26 22 18Z" fill="url(#rose-inner)" stroke="#4c0519" stroke-width="1.5"/>
+  <path d="M24 22C24 28 29 33 36 31C41 29 44 24 42 19C39 24 31 26 24 22Z" fill="#be123c" opacity="0.72"/>
+  <path d="M27 17C28 13 35 13 36 17C37 21 32 24 29 22C26 20 28 16 31 16C33 16 33 19 31 19" stroke="#ffe4e6" stroke-width="1.8" stroke-linecap="round"/>
+  <ellipse cx="24.5" cy="18.5" rx="2.4" ry="4.2" transform="rotate(-18 24.5 18.5)" fill="#fff" opacity="0.48"/>
+  <circle cx="48" cy="15" r="2" fill="#fde047"/>
+  <path d="M16 14L17 17L20 18L17 19L16 22L15 19L12 18L15 17Z" fill="#fff" opacity="0.85"/>
+</svg>

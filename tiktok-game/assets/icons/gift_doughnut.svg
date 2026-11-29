@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="dnt-dough" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fcd34d"/>
+      <stop offset="65%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </radialGradient>
+    <radialGradient id="dnt-icing" cx="35%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#fbcfe8"/>
+      <stop offset="50%" stop-color="#f472b6"/>
+      <stop offset="100%" stop-color="#be185d"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="32" cy="54" rx="18" ry="4" fill="#000" opacity="0.35"/>
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M32 11C18.7 11 8 20.8 8 33C8 45.2 18.7 55 32 55C45.3 55 56 45.2 56 33C56 20.8 45.3 11 32 11ZM32 26C28.1 26 25 28.9 25 32.5C25 36.1 28.1 39 32 39C35.9 39 39 36.1 39 32.5C39 28.9 35.9 26 32 26Z" fill="url(#dnt-dough)" stroke="#451a03" stroke-width="2"/>
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M32 10.5C19.2 10.5 9.2 18.9 8.8 29.8C11.2 31.8 14.5 34.5 16.5 32.5C18.5 30.5 20.2 36.8 23.2 36.2C25.4 35.8 26.8 39.2 30.5 39.2C34 39.2 36.8 35.8 39.2 36.8C42.2 38 44.5 32.2 47.8 33.4C50.4 34.3 53.5 32 55.2 29.6C54.6 18.7 44.6 10.5 32 10.5ZM32 24.5C27.9 24.5 24.6 27.6 24.6 31.4C24.6 35.2 27.9 38.3 32 38.3C36.1 38.3 39.4 35.2 39.4 31.4C39.4 27.6 36.1 24.5 32 24.5Z" fill="url(#dnt-icing)" stroke="#500724" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M17 20C20 15.8 25.5 13.5 31 13.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+  <rect x="20" y="18" width="5" height="2.2" rx="1.1" transform="rotate(-28 20 18)" fill="#fef08a"/>
+  <rect x="37" y="16" width="5" height="2.2" rx="1.1" transform="rotate(25 37 16)" fill="#38bdf8"/>
+  <rect x="44" y="24" width="5" height="2.2" rx="1.1" transform="rotate(-35 44 24)" fill="#4ade80"/>
+  <rect x="14" y="25" width="5" height="2.2" rx="1.1" transform="rotate(20 14 25)" fill="#fff"/>
+  <rect x="28" y="14" width="4.5" height="2" rx="1" transform="rotate(10 28 14)" fill="#fb7185"/>
+  <rect x="36" y="29" width="4.5" height="2" rx="1" transform="rotate(-18 36 29)" fill="#fde047"/>
+</svg>

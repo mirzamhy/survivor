@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="mg-gold" x1="12" y1="20" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="mg-red" x1="16" y1="18" x2="46" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f43f5e"/>
+      <stop offset="100%" stop-color="#9f1239"/>
+    </linearGradient>
+    <linearGradient id="mg-cash" x1="34" y1="6" x2="58" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-18 46 16)">
+    <rect x="38" y="8" width="18" height="10" rx="2" fill="url(#mg-cash)" stroke="#052e16" stroke-width="1.4"/>
+    <circle cx="47" cy="13" r="2.2" fill="#bbf7d0"/>
+  </g>
+  <g transform="rotate(8 50 22)">
+    <rect x="40" y="16" width="17" height="9" rx="2" fill="url(#mg-cash)" stroke="#052e16" stroke-width="1.4"/>
+    <circle cx="48.5" cy="20.5" r="2" fill="#bbf7d0"/>
+  </g>
+  <path d="M12 22H42L45 31H15L12 22Z" fill="url(#mg-red)" stroke="#4c0519" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M16 31H38L34 55H22L25 38H15L16 31Z" fill="url(#mg-gold)" stroke="#422006" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect x="8" y="19" width="38" height="7" rx="3" fill="url(#mg-gold)" stroke="#422006" stroke-width="1.6"/>
+  <path d="M22 22.5H38" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+  <path d="M47 22L54 20M47 24L55 26" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
+  <path d="M35 9L36.2 11.8L39 13L36.2 14.2L35 17L33.8 14.2L31 13L33.8 11.8Z" fill="#fde047"/>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ice-cone" x1="22" y1="31" x2="42" y2="59" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="60%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <linearGradient id="ice-pink" x1="18" y1="8" x2="46" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbcfe8"/>
+      <stop offset="50%" stop-color="#f472b6"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+    <linearGradient id="ice-cream" x1="20" y1="10" x2="42" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#fce7f3"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="58" rx="12" ry="3.5" fill="#000" opacity="0.3"/>
+  <path d="M20 32H44L33.8 56.8C33.1 58.4 30.9 58.4 30.2 56.8L20 32Z" fill="url(#ice-cone)" stroke="#451a03" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M23.5 36.5L39 43M25.5 42.5L36.5 47.5M28 48.5L34.5 51.5M40.5 36.5L25 43M38.5 42.5L27.5 47.5" stroke="#92400e" stroke-width="1.4" stroke-linecap="round" opacity="0.72"/>
+  <path d="M18 30C18 26.2 21.5 24 26 24H38C42.5 24 46 26.2 46 30C46 32.8 43.2 34.5 39.5 34H24.5C20.8 34.5 18 32.8 18 30Z" fill="url(#ice-pink)" stroke="#500724" stroke-width="1.7"/>
+  <path d="M20.5 23.5C20.5 20 24 18 28 18H36.5C40.5 18 43.5 20 43.5 23.5C43.5 25.5 41 26.8 38 26.5H26C23 26.8 20.5 25.5 20.5 23.5Z" fill="url(#ice-cream)" stroke="#500724" stroke-width="1.6"/>
+  <path d="M23.5 17.5C23.5 13 28 10 31.5 7.5C32.4 10 34 11.4 37 12.6C39.2 13.5 40.5 15.2 40.5 17.5C40.5 19.5 38.5 20.6 35.5 20.3H28C25 20.6 23.5 19.5 23.5 17.5Z" fill="url(#ice-pink)" stroke="#500724" stroke-width="1.6"/>
+  <path d="M21.5 29.5C24 28.4 27 28.5 29 29" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+  <path d="M26 14.5C27.5 12.8 29.5 11.8 31 10.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+  <circle cx="32" cy="8.5" r="3" fill="#ef4444" stroke="#450a0a" stroke-width="1.3"/>
+  <circle cx="31" cy="7.5" r="0.9" fill="#fff"/>
+  <circle cx="15" cy="18" r="1.8" fill="#67e8f9"/>
+  <circle cx="49" cy="15" r="1.5" fill="#fde047"/>
+</svg>
