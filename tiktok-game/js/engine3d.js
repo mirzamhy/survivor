@@ -19,6 +19,7 @@ import {
   getTierMeta,
   getZombieTierMeta,
 } from './catalog.js';
+import { uiIconSvg, escapeHtml } from './icons.js';
 
 const WEATHER_PRESETS = {
   war_dusk: {
@@ -1033,26 +1034,34 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
   function syncUnitHUDText(unit) {
     if (!unit.nameEl) return;
     if (unit.team === 'survivor') {
-      const crown = unit.level >= 8 || unit.isSultan ? '👑 ' : (unit.isVip ? '⭐ ' : '');
-      const wShort = WEAPONS[unit.weaponId]?.id?.toUpperCase() || 'GUN';
-      unit.nameEl.textContent = `${crown}${unit.ownerName} • L${unit.level} ${wShort}`;
+      const icon = unit.level >= 8 || unit.isSultan
+        ? uiIconSvg('crown', 11)
+        : (unit.isVip ? uiIconSvg('star', 10) : '');
+      const wShort = escapeHtml(WEAPONS[unit.weaponId]?.id?.toUpperCase() || 'GUN');
+      unit.nameEl.innerHTML = `${icon}<span>${escapeHtml(unit.ownerName)} • L${unit.level} ${wShort}</span>`;
     } else if (unit.isBoss) {
-      unit.nameEl.textContent = unit.ownerName ? `👑 @${unit.ownerName} [${unit.shortName}]` : `💀 ${unit.shortName}`;
+      unit.nameEl.innerHTML = unit.ownerName
+        ? `${uiIconSvg('crown', 11)}<span>@${escapeHtml(unit.ownerName)} [${escapeHtml(unit.shortName)}]</span>`
+        : `${uiIconSvg('skull', 11)}<span>${escapeHtml(unit.shortName)}</span>`;
     } else if (unit.isInfected) {
-      unit.nameEl.textContent = `☣️ @${unit.ownerName}`;
+      unit.nameEl.innerHTML = `${uiIconSvg('biohazard', 11)}<span>@${escapeHtml(unit.ownerName)}</span>`;
     } else if (unit.ownerName) {
-      unit.nameEl.textContent = `☠️ @${unit.ownerName} • L${unit.level || 1}`;
+      unit.nameEl.innerHTML = `${uiIconSvg('skull', 11)}<span>@${escapeHtml(unit.ownerName)} • L${unit.level || 1}</span>`;
     } else {
       unit.nameEl.textContent = unit.shortName;
     }
   }
 
-  function spawnFloatingText(worldPos, text, color = '#fbbf24', sizePx = 13) {
+  function spawnFloatingText(worldPos, text, color = '#fbbf24', sizePx = 13, iconName = null) {
     const el = document.createElement('div');
     el.className = 'float-dmg';
     el.style.color = color;
     el.style.fontSize = `${sizePx}px`;
-    el.textContent = text;
+    if (iconName) {
+      el.innerHTML = `${uiIconSvg(iconName, Math.max(12, sizePx))}<span>${escapeHtml(text)}</span>`;
+    } else {
+      el.textContent = text;
+    }
     labelsLayer.appendChild(el);
     floatLabels.push({ el, pos: worldPos.clone(), life: 0.80, maxLife: 0.80 });
   }
@@ -1460,7 +1469,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       unit.dmg = Math.round(unit.dmg * 1.12);
       unit.isSultan = true;
       spawnExpandingRing(unit.group.position, 0xfacc15, 0.4, 2.0, 0.55, 0.90);
-      spawnFloatingText(unit.group.position.clone().add(new THREE.Vector3(0, 2.3, 0)), '👑 OVERCHARGE!', '#facc15', 14);
+      spawnFloatingText(unit.group.position.clone().add(new THREE.Vector3(0, 2.3, 0)), 'OVERCHARGE!', '#facc15', 14, 'crown');
       syncUnitHUDText(unit);
       return true;
     }
@@ -1483,7 +1492,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
 
     spawnBeamColumn(unit.group.position, tierMeta.ringColor);
     spawnExpandingRing(unit.group.position, tierMeta.ringColor, 0.35, 1.9, 0.50, 0.85);
-    spawnFloatingText(unit.group.position.clone().add(new THREE.Vector3(0, 2.35, 0)), `⬆ Lv.${nextLv} ${tierMeta.weapon.id.toUpperCase()}!`, tierMeta.badgeColor, 13);
+    spawnFloatingText(unit.group.position.clone().add(new THREE.Vector3(0, 2.35, 0)), `Lv.${nextLv} ${tierMeta.weapon.id.toUpperCase()}!`, tierMeta.badgeColor, 13, 'upArrow');
     audio.playUpgradeFanfare();
     return true;
   }
@@ -1597,7 +1606,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       triggerDramaticFocus(group.position, 1.10, 0.42);
     } else if (isInfected) {
       spawnExpandingRing(group.position, 0x84cc16, 0.3, 1.8, 0.55, 0.85);
-      spawnFloatingText(group.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `☣️ TERINFEKSI!`, '#a3e635', 13);
+      spawnFloatingText(group.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 'TERINFEKSI!', '#a3e635', 13, 'biohazard');
     }
     return unit;
   }
@@ -1628,7 +1637,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     spawned.kills = kills;
     spawnBeamColumn(pos, tierMeta.ringColor);
     spawnExpandingRing(pos, tierMeta.ringColor, 0.4, 2.3, 0.58, 0.90);
-    spawnFloatingText(pos.clone().add(new THREE.Vector3(0, spawned.height + 0.5, 0)), `⬆ L${targetLv} ${tierMeta.title}!`, tierMeta.badgeColor, 14);
+    spawnFloatingText(pos.clone().add(new THREE.Vector3(0, spawned.height + 0.5, 0)), `L${targetLv} ${tierMeta.title}!`, tierMeta.badgeColor, 14, 'upArrow');
     audio.playUpgradeFanfare();
     return spawned;
   }
@@ -2105,7 +2114,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     }
     if (repairFlash) {
       spawnExpandingRing(new THREE.Vector3(HUMAN_BASE_X + 0.4, 0.04, 0), 0x38bdf8, 0.8, 3.2, 0.60, 0.85);
-      spawnFloatingText(new THREE.Vector3(HUMAN_BASE_X + 0.4, 2.4, 0), '🏰 REPAIR!', '#38bdf8', 14);
+      spawnFloatingText(new THREE.Vector3(HUMAN_BASE_X + 0.4, 2.4, 0), 'REPAIR!', '#38bdf8', 14, 'fortress');
     }
     audio.playHealPulse();
   }
@@ -2113,14 +2122,14 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
   function triggerRageAura(durationSec = 7.0) {
     rageTimer = Math.max(rageTimer, durationSec);
     spawnExpandingRing(new THREE.Vector3(-2.8, 0.04, 0), 0xfacc15, 0.6, 3.6, 0.65, 0.90);
-    spawnFloatingText(new THREE.Vector3(-2.8, 2.5, 0), '🔥 FRENZY 2x FIRE RATE!', '#facc15', 14);
+    spawnFloatingText(new THREE.Vector3(-2.8, 2.5, 0), 'FRENZY 2x FIRE RATE!', '#facc15', 14, 'flame');
     audio.playUpgradeFanfare();
   }
 
   function triggerHordeFrenzy(durationSec = 6.0) {
     hordeRageTimer = Math.max(hordeRageTimer, durationSec);
     spawnExpandingRing(new THREE.Vector3(2.2, 0.04, 0), 0xf97316, 0.6, 3.8, 0.65, 0.88);
-    spawnFloatingText(new THREE.Vector3(2.2, 2.4, 0), '🔥 HORDE FRENZY!', '#fb923c', 14);
+    spawnFloatingText(new THREE.Vector3(2.2, 2.4, 0), 'HORDE FRENZY!', '#fb923c', 14, 'flame');
     audio.playBossHorn();
   }
 
@@ -2353,7 +2362,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     orbitalLaserActive = true;
     audio.playOrbitalLaserCharge();
     triggerDramaticFocus(new THREE.Vector3(3.4, 1.2, 0), 2.1, 0.68);
-    spawnFloatingText(new THREE.Vector3(2.5, 2.8, 0), '⚡ LASER PLASMA ORBITAL!', '#38bdf8', 15);
+    spawnFloatingText(new THREE.Vector3(2.5, 2.8, 0), 'LASER PLASMA ORBITAL!', '#38bdf8', 15, 'bolt');
 
     const coreMat = new THREE.MeshBasicMaterial({
       color: 0xf0f9ff, transparent: true, opacity: 0.95,
@@ -2490,7 +2499,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
       oldest.life = durationSec;
       oldest.maxLife = durationSec;
       spawnExpandingRing(oldest.group.position.clone().setY(0.05), 0x38bdf8, 0.35, 1.8, 0.45, 0.88);
-      spawnFloatingText(oldest.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), '🤖 SENTRY OVERCLOCK!', '#38bdf8', 13);
+      spawnFloatingText(oldest.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 'SENTRY OVERCLOCK!', '#38bdf8', 13, 'bot');
       audio.playUpgradeFanfare();
       return;
     }
@@ -2525,7 +2534,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
 
     spawnBeamColumn(new THREE.Vector3(basePos.x, 0.05, basePos.z), 0x06b6d4);
     spawnExpandingRing(new THREE.Vector3(basePos.x, 0.05, basePos.z), 0x38bdf8, 0.3, 1.7, 0.48, 0.90);
-    spawnFloatingText(basePos.clone().add(new THREE.Vector3(0, 1.2, 0)), `🤖 SENTRY @${ownerName || 'Benteng'}`, '#38bdf8', 13);
+    spawnFloatingText(basePos.clone().add(new THREE.Vector3(0, 1.2, 0)), `SENTRY @${ownerName || 'Benteng'}`, '#38bdf8', 13, 'bot');
     audio.playUpgradeFanfare();
 
     activeSentries.push({
@@ -2621,7 +2630,7 @@ export function createArenaEngine(stageWrap, labelsLayer, audio, callbacks = {})
     applyWeatherPreset('storm_rain', true);
     audio.playBossHorn();
     cameraShake = Math.max(cameraShake, 0.12);
-    spawnFloatingText(new THREE.Vector3(0.5, 2.8, 0), '⛈️ BADAI BLACKOUT!', '#93c5fd', 15);
+    spawnFloatingText(new THREE.Vector3(0.5, 2.8, 0), 'BADAI BLACKOUT!', '#93c5fd', 15, 'storm');
   }
 
   function resetUnitsAndFx() {

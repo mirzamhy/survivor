@@ -10,6 +10,7 @@ import {
 import { createAudioEngine } from './audio.js';
 import { LiveEventBus, MockTikTokStream } from './eventBus.js';
 import { createArenaEngine } from './engine3d.js';
+import { giftIconImg, uiIconSvg, escapeHtml } from './icons.js';
 
 const params = new URLSearchParams(window.location.search);
 const isObsLocked = params.get('obs') === '1';
@@ -157,15 +158,25 @@ function fmtTime(sec) {
   return `${mm}:${ss}`;
 }
 
-function addChatLine(badge, text, kind = 'talk') {
+function hydrateStaticIcons() {
+  document.querySelectorAll('[data-ui-icon]').forEach((el) => {
+    const name = el.dataset.uiIcon;
+    const size = Number(el.dataset.icoSize) || 14;
+    el.innerHTML = uiIconSvg(name, size);
+  });
+}
+
+hydrateStaticIcons();
+
+function addChatLine(badgeHtml, text, kind = 'talk') {
   if (!chatFeed) return;
   const row = document.createElement('div');
   row.className = `chat-line ${kind}`;
   const bSpan = document.createElement('span');
   bSpan.className = 'chat-badge';
-  bSpan.textContent = badge;
+  bSpan.innerHTML = badgeHtml;
   const tSpan = document.createElement('span');
-  tSpan.textContent = ` ${text}`;
+  tSpan.textContent = text;
   row.appendChild(bSpan);
   row.appendChild(tSpan);
   chatFeed.appendChild(row);
@@ -174,9 +185,9 @@ function addChatLine(badge, text, kind = 'talk') {
   }
 }
 
-function showGiftBanner({ emoji, title, sub, combo = '', faction = 'defend', duration = 2.5 }) {
+function showGiftBanner({ iconHtml, title, sub, combo = '', faction = 'defend', duration = 2.5 }) {
   if (!giftBanner) return;
-  giftBannerEmoji.textContent = emoji;
+  giftBannerEmoji.innerHTML = iconHtml;
   giftBannerTitle.textContent = title;
   giftBannerSub.textContent = sub;
   giftBannerCombo.textContent = combo;
@@ -249,7 +260,7 @@ const mockStream = new MockTikTokStream(
     if (action === 'drop_barricade_critical' && state.phase !== 'ENDED') {
       state.humanBaseHp = Math.min(state.humanBaseHp, Math.round(state.humanBaseMaxHp * 0.22));
       engine.setHumanBaseVisual(state.humanBaseHp / state.humanBaseMaxHp);
-      addChatLine('⚠️ ALERT', 'Gerbang Benteng Manusia kritis tersisa 22%!!', 'alert-sab');
+      addChatLine(`${uiIconSvg('warning', 12)} ALERT`, 'Gerbang Benteng Manusia kritis tersisa 22%!!', 'alert-sab');
     }
   }
 );
@@ -262,7 +273,7 @@ function cureInfectedCopy(user) {
     inf.dead = true;
     inf.deadTimer = 4.6;
     if (inf.hudEl) inf.hudEl.style.display = 'none';
-    addChatLine('💊 DISEMBUHKAN', `@${user} pulih dari infeksi zombie!`, 'gift-def');
+    addChatLine(`${uiIconSvg('medkit', 12)} DISEMBUHKAN`, `@${user} pulih dari infeksi zombie!`, 'gift-def');
   }
 }
 
@@ -389,10 +400,10 @@ async function handleGiftEvent(evt) {
   audio.playCoinChime(evt.comboCount || rep, gMeta.faction);
 
   const comboTag = evt.comboCount > 1 ? `x${evt.comboCount}` : '';
-  addChatLine(`${gMeta.emoji} @${evt.user}`, `kirim ${rep}x ${gMeta.name} (${coins} koin)`, gMeta.faction === 'defend' ? 'gift-def' : 'gift-sab');
+  addChatLine(`${giftIconImg(gMeta.id, 14)} @${escapeHtml(evt.user)}`, `kirim ${rep}x ${gMeta.name} (${coins} koin)`, gMeta.faction === 'defend' ? 'gift-def' : 'gift-sab');
 
   showGiftBanner({
-    emoji: gMeta.emoji,
+    iconHtml: giftIconImg(gMeta.id, 38),
     title: `@${evt.user} • ${gMeta.name}`,
     sub: gMeta.shortDesc,
     combo: comboTag,
@@ -410,7 +421,7 @@ async function handleGiftEvent(evt) {
       if (state.microCounterDefend >= 10) {
         state.microCounterDefend %= 10;
         engine.triggerRageAura(7.5);
-        addChatLine('🔥 COMBO x10!', 'FRENZY FIRE RATE 2x BENTENG AKTIF!', 'gift-def');
+        addChatLine(`${uiIconSvg('flame', 12)} COMBO x10!`, 'FRENZY FIRE RATE 2x BENTENG AKTIF!', 'gift-def');
       }
       break;
     }
@@ -425,7 +436,7 @@ async function handleGiftEvent(evt) {
             engine.spawnEnemy({ specId: 'zombie_crawler_stalker', waveMult });
           }
         }
-        addChatLine('☠️ SWARM x10!', '+3 Feral Crawler menyerbu Gerbang Benteng!', 'gift-sab');
+        addChatLine(`${uiIconSvg('skull', 12)} SWARM x10!`, '+3 Feral Crawler menyerbu Gerbang Benteng!', 'gift-sab');
       }
       break;
     }
@@ -469,7 +480,7 @@ async function handleGiftEvent(evt) {
         if (state.fallenHeroes.length > 0 && countLiving('survivor') < MAX_SURVIVORS) {
           const revived = state.fallenHeroes.shift();
           await spawnOrPromoteHero({ user: revived.ownerName, minLevel: Math.max(2, revived.level), upgradeBy: 0, isVip: true });
-          addChatLine('🐶 REVIVE', `@${revived.ownerName} bangkit di Gerbang Benteng!`, 'gift-def');
+          addChatLine(`${giftIconImg('corgi_supply', 14)} REVIVE`, `@${revived.ownerName} bangkit di Gerbang Benteng!`, 'gift-def');
         }
       });
       break;
@@ -520,7 +531,7 @@ async function handleGiftEvent(evt) {
           b.hp += 380;
         }
         audio.playBossHorn();
-        addChatLine('🌌 ENRAGE TITAN', `@${evt.user} memacu semua Boss Titan (+380 HP)!`, 'gift-sab');
+        addChatLine(`${giftIconImg('galaxy_boss', 14)} ENRAGE TITAN`, `@${evt.user} memacu semua Boss Titan (+380 HP)!`, 'gift-sab');
       } else {
         await spawnOrEvolveZombie({ user: evt.user, minLevel: 8, upgradeBy: 8 });
       }
@@ -530,11 +541,11 @@ async function handleGiftEvent(evt) {
 
   // Collective Dual Goal Milestones (triggered via pre-clamped flags so HUD never shows >=100)
   if (triggeredDefendGoal) {
-    addChatLine('✈️ GOAL BENTENG', `100 Koin oleh @${evt.user}! COMMUNITY AIRSTRIKE!`, 'gift-def');
+    addChatLine(`${uiIconSvg('missile', 13)} GOAL BENTENG`, `100 Koin oleh @${evt.user}! COMMUNITY AIRSTRIKE!`, 'gift-def');
     showGiftBanner({
-      emoji: '✈️',
+      iconHtml: uiIconSvg('missile', 34),
       title: `PENENTU: @${evt.user}!`,
-      sub: 'Goal 100 Koin → AIRSTRIKE ke Gerombolan Zombie!',
+      sub: 'Goal 100 Koin -> AIRSTRIKE ke Gerombolan Zombie!',
       combo: 'GOAL 100%',
       faction: 'defend',
       duration: 3.4,
@@ -544,11 +555,11 @@ async function handleGiftEvent(evt) {
   }
 
   if (triggeredSabotageGoal) {
-    addChatLine('👾 GOAL HORDE', `100 Koin oleh @${evt.user}! GIANT MUTANT BOSS!`, 'gift-sab');
+    addChatLine(`${uiIconSvg('boss', 13)} GOAL HORDE`, `100 Koin oleh @${evt.user}! GIANT MUTANT BOSS!`, 'gift-sab');
     showGiftBanner({
-      emoji: '👾',
+      iconHtml: uiIconSvg('boss', 34),
       title: `INVASI BOSS: @${evt.user}!`,
-      sub: 'Goal 100 Koin → GIANT MUTANT BOSS TURUN!',
+      sub: 'Goal 100 Koin -> GIANT MUTANT BOSS TURUN!',
       combo: 'GOAL 100%',
       faction: 'sabotage',
       duration: 3.4,
@@ -563,15 +574,15 @@ async function handleChatEvent(evt) {
   if (msgLower.startsWith('!manusia') || msgLower.startsWith('!join') || msgLower === '1') {
     const existing = getHeroByOwner(evt.user);
     if (existing) {
-      addChatLine(`@${evt.user}`, 'Hero kamu sudah berjuang di medan perang!', 'talk');
+      addChatLine(`@${escapeHtml(evt.user)}`, 'Hero kamu sudah berjuang di medan perang!', 'talk');
       return;
     }
     if (countLiving('survivor') < MAX_SURVIVORS) {
       await spawnOrPromoteHero({ user: evt.user, minLevel: 1, upgradeBy: 0, isVip: false });
-      addChatLine(`🏰 @${evt.user}`, `bergabung membela Benteng (Lv.1 Pistol)!`, 'gift-def');
+      addChatLine(`${uiIconSvg('fortress', 12)} @${escapeHtml(evt.user)}`, 'bergabung membela Benteng (Lv.1 Pistol)!', 'gift-def');
     } else {
       if (!state.joinQueue.includes(evt.user)) state.joinQueue.push(evt.user);
-      addChatLine(`⏳ @${evt.user}`, `antrean penuh (${state.joinQueue.length}). Kirim 🍩 Donat potong antrean!`, 'talk');
+      addChatLine(`${uiIconSvg('hourglass', 12)} @${escapeHtml(evt.user)}`, `antrean penuh (${state.joinQueue.length}). Kirim Donat potong antrean!`, 'talk');
     }
     return;
   }
@@ -579,15 +590,15 @@ async function handleChatEvent(evt) {
   if (msgLower.startsWith('!zombie') || msgLower === '2') {
     const existing = getEnemyByOwner(evt.user);
     if (existing) {
-      addChatLine(`@${evt.user}`, `Zombie Lv.${existing.level || 1} kamu sedang menyerbu Benteng!`, 'talk');
+      addChatLine(`@${escapeHtml(evt.user)}`, `Zombie Lv.${existing.level || 1} kamu sedang menyerbu Benteng!`, 'talk');
       return;
     }
     await spawnOrEvolveZombie({ user: evt.user, minLevel: 1, upgradeBy: 0 });
-    addChatLine(`☠️ @${evt.user}`, `datang dari kabut timur sebagai Walker Lv.1!`, 'gift-sab');
+    addChatLine(`${uiIconSvg('skull', 12)} @${escapeHtml(evt.user)}`, 'datang dari kabut timur sebagai Walker Lv.1!', 'gift-sab');
     return;
   }
 
-  addChatLine(`@${evt.user}`, evt.message, 'talk');
+  addChatLine(`@${escapeHtml(evt.user)}`, evt.message, 'talk');
 }
 
 function handleLikeEvent(evt) {
@@ -597,7 +608,7 @@ function handleLikeEvent(evt) {
     state.likesMilestoneMod = bucket;
     healBase(Math.round(state.humanBaseMaxHp * 0.03));
     engine.triggerHealPulse({ amount: 22, shieldSec: 0 });
-    addChatLine('❤️ 100 TAP LIKES', 'Bantuan Amunisi & +3% Repair Benteng!', 'gift-def');
+    addChatLine(`${uiIconSvg('heart', 12)} 100 TAP LIKES`, 'Bantuan Amunisi & +3% Repair Benteng!', 'gift-def');
   }
 }
 
@@ -643,7 +654,7 @@ async function startNewRound() {
     await engine.spawnEnemy({ specId: 'zombie_walker_shambler', level: 1, waveMult: 1.0 });
     await engine.spawnEnemy({ specId: 'zombie_crawler_stalker', level: 2, waveMult: 1.0 });
 
-    addChatLine('🛡️ PERTAHANAN BENTENG', `Ronde #${state.roundNumber}! Ketik !manusia (1) atau !zombie (2)!`, 'gift-def');
+    addChatLine(`${uiIconSvg('shield', 12)} PERTAHANAN BENTENG`, `Ronde #${state.roundNumber}! Ketik !manusia (1) atau !zombie (2)!`, 'gift-def');
   } finally {
     state.spawningLock = false;
   }
@@ -665,7 +676,9 @@ function finishRound(humanWon, reasonText) {
   engine.setFinalWave(false);
   audio.playRoundEnd(humanWon);
 
-  recapTitle.textContent = humanWon ? '🏆 BENTENG BERTAHAN!' : '☠️ BENTENG JEBOL!';
+  recapTitle.innerHTML = humanWon
+    ? `${uiIconSvg('trophy', 22)} <span>BENTENG BERTAHAN!</span>`
+    : `${uiIconSvg('skull', 22)} <span>BENTENG JEBOL!</span>`;
   recapTitle.style.color = humanWon ? '#4ade80' : '#f87171';
   recapSub.textContent = `${reasonText} • Total ${state.roundCoins} Koin Ronde Ini`;
 
@@ -679,9 +692,9 @@ function finishRound(humanWon, reasonText) {
   }
 
   recapMvpList.innerHTML = `
-    <div class="recap-row"><span>🛡️ Top Penyelamat</span><strong>${topEntry(state.defendLeaderboard)}</strong></div>
-    <div class="recap-row"><span>☠️ Top Penghancur</span><strong>${topEntry(state.sabotageLeaderboard)}</strong></div>
-    <div class="recap-row"><span>🎯 Kill Terbanyak</span><strong>${killLeader}</strong></div>
+    <div class="recap-row"><span>${uiIconSvg('shield', 12)} Top Penyelamat</span><strong>${escapeHtml(topEntry(state.defendLeaderboard))}</strong></div>
+    <div class="recap-row"><span>${uiIconSvg('skull', 12)} Top Penghancur</span><strong>${escapeHtml(topEntry(state.sabotageLeaderboard))}</strong></div>
+    <div class="recap-row"><span>${uiIconSvg('target', 12)} Kill Terbanyak</span><strong>${escapeHtml(killLeader)}</strong></div>
   `;
   recapOverlay.classList.add('show');
 }
@@ -713,7 +726,7 @@ engine.onTick((simDt, rawDt) => {
               waveMult: 1 + (state.wave - 1) * 0.14,
               posOverride: rq.pos,
             });
-            addChatLine('☣️ TERINFEKSI!', `@${rq.user} bangkit jadi ZOMBIE menyerang Benteng!`, 'alert-sab');
+            addChatLine(`${uiIconSvg('biohazard', 12)} TERINFEKSI!`, `@${rq.user} bangkit jadi ZOMBIE menyerang Benteng!`, 'alert-sab');
           }
         } else if (rq.kind === 'human_respawn') {
           const prof = state.survivorProfiles.get(rq.user.toLowerCase());
@@ -749,7 +762,7 @@ engine.onTick((simDt, rawDt) => {
       state.phase = 'FINAL_WAVE';
       engine.setFinalWave(true);
       audio.playBossHorn();
-      addChatLine('🔥 FINAL WAVE!', '30 DETIK TERAKHIR! ZOMBIE MENGGILA!', 'alert-sab');
+      addChatLine(`${uiIconSvg('flame', 12)} FINAL WAVE!`, '30 DETIK TERAKHIR! ZOMBIE MENGGILA!', 'alert-sab');
     }
     if (state.combatTimeLeft <= 0) {
       state.combatTimeLeft = 0;
@@ -763,7 +776,7 @@ engine.onTick((simDt, rawDt) => {
 
     vignetteCrisis.classList.toggle('active', isHumanCrit || state.phase === 'FINAL_WAVE');
     if (isHumanCrit) {
-      crisisBanner.textContent = '⚠️ BENTENG MANUSIA KRITIS! KIRIM 🌹 ROSE / 🫶 HEART!';
+      crisisBanner.innerHTML = `${uiIconSvg('warning', 13)} <span>BENTENG MANUSIA KRITIS! KIRIM</span> ${giftIconImg('rose', 14)} <span>ROSE /</span> ${giftIconImg('finger_heart', 14)} <span>HEART!</span>`;
       crisisBanner.classList.add('show');
     } else {
       crisisBanner.classList.remove('show');
@@ -815,7 +828,7 @@ function renderSultanList(el, map) {
     return;
   }
   el.innerHTML = sorted
-    .map(([u, c], idx) => `<div class="sultan-row"><span>${idx === 0 ? '👑' : `#${idx + 1}`} @${u}</span><b>${c}</b></div>`)
+    .map(([u, c], idx) => `<div class="sultan-row"><span>${idx === 0 ? uiIconSvg('crown', 11) : `<b>#${idx + 1}</b>`} @${escapeHtml(u)}</span><b>${c}</b></div>`)
     .join('');
 }
 
@@ -843,28 +856,30 @@ function refreshHUD() {
 
   hudHumanFill.style.width = `${hPct}%`;
   hudHumanFill.style.background = hPct > 55 ? '#22c55e' : (hPct > 28 ? '#f59e0b' : '#ef4444');
-  hudHumanText.textContent = `🏰 HP Benteng Manusia ${hPct}%`;
+  hudHumanText.innerHTML = `${uiIconSvg('fortress', 12)} <span>HP Benteng Manusia ${hPct}%</span>`;
 
   const defPct = Math.min(100, Math.round((state.goalDefend / GOAL_TARGET) * 100));
   const sabPct = Math.min(100, Math.round((state.goalSabotage / GOAL_TARGET) * 100));
   goalDefendFill.style.width = `${defPct}%`;
-  goalDefendText.textContent = `✈️ Airstrike ${Math.round(state.goalDefend)}/${GOAL_TARGET}`;
+  goalDefendText.innerHTML = `${uiIconSvg('missile', 11)} <span>Airstrike ${Math.round(state.goalDefend)}/${GOAL_TARGET}</span>`;
   goalSabotageFill.style.width = `${sabPct}%`;
-  goalSabotageText.textContent = `👾 Boss ${Math.round(state.goalSabotage)}/${GOAL_TARGET}`;
+  goalSabotageText.innerHTML = `${uiIconSvg('boss', 11)} <span>Boss ${Math.round(state.goalSabotage)}/${GOAL_TARGET}</span>`;
 
   const buffs = [];
-  if (stats.rageActive) buffs.push('<span class="buff-pill fire">🔥 FRENZY 2x</span>');
-  if (stats.activeSentries > 0) buffs.push(`<span class="buff-pill shield">🤖 SENTRY x${stats.activeSentries}</span>`);
-  if (stats.orbitalLaserActive) buffs.push('<span class="buff-pill fire">⚡ LASER ORBITAL</span>');
-  if (stats.hordeRageActive) buffs.push('<span class="buff-pill storm">☠️ HORDE SPEED</span>');
-  if (stats.shieldActive) buffs.push('<span class="buff-pill shield">🛡️ PERISAI</span>');
-  if (stats.stormActive) buffs.push('<span class="buff-pill storm">⛈️ BADAI ZOMBIE</span>');
+  if (stats.rageActive) buffs.push(`<span class="buff-pill fire">${uiIconSvg('flame', 11)} FRENZY 2x</span>`);
+  if (stats.activeSentries > 0) buffs.push(`<span class="buff-pill shield">${uiIconSvg('bot', 11)} SENTRY x${stats.activeSentries}</span>`);
+  if (stats.orbitalLaserActive) buffs.push(`<span class="buff-pill fire">${uiIconSvg('bolt', 11)} LASER ORBITAL</span>`);
+  if (stats.hordeRageActive) buffs.push(`<span class="buff-pill storm">${uiIconSvg('skull', 11)} HORDE SPEED</span>`);
+  if (stats.shieldActive) buffs.push(`<span class="buff-pill shield">${uiIconSvg('shield', 11)} PERISAI</span>`);
+  if (stats.stormActive) buffs.push(`<span class="buff-pill storm">${uiIconSvg('storm', 11)} BADAI ZOMBIE</span>`);
   hudBuffs.innerHTML = buffs.join('');
 
   if (stats.topBoss) {
     bossHud.classList.add('show');
     const b = stats.topBoss;
-    bossHudName.textContent = b.ownerName ? `👑 BOSS: @${b.ownerName} • ${b.shortName}` : `💀 ${b.shortName}`;
+    bossHudName.innerHTML = b.ownerName
+      ? `${uiIconSvg('crown', 12)} <span>BOSS: @${escapeHtml(b.ownerName)} • ${escapeHtml(b.shortName)}</span>`
+      : `${uiIconSvg('boss', 12)} <span>${escapeHtml(b.shortName)}</span>`;
     bossHudHpFill.style.width = `${Math.max(0, (b.hp / b.maxHp) * 100)}%`;
     bossHudHpText.textContent = `${Math.round(b.hp)} / ${b.maxHp}`;
   } else {
@@ -879,8 +894,8 @@ function refreshHUD() {
   if (telCpm) telCpm.textContent = `${Math.round(state.sessionCoins / mins)} / mnt`;
   const totalSide = state.defendCoins + state.sabotageCoins;
   const dShare = totalSide > 0 ? Math.round((state.defendCoins / totalSide) * 100) : 50;
-  if (telDefPct) telDefPct.textContent = `🛡️ ${dShare}%`;
-  if (telSabPct) telSabPct.textContent = `${100 - dShare}% ☠️`;
+  if (telDefPct) telDefPct.innerHTML = `${uiIconSvg('shield', 12)} <span>${dShare}%</span>`;
+  if (telSabPct) telSabPct.innerHTML = `<span>${100 - dShare}%</span> ${uiIconSvg('skull', 12)}`;
   if (telTugDefBar) telTugDefBar.style.width = `${dShare}%`;
   if (telUnits) telUnits.textContent = `${stats.survAlive} Surv / ${stats.enmAlive} Zomb`;
   if (telFps) telFps.textContent = `${stats.fps} FPS`;
@@ -893,12 +908,14 @@ function renderGiftButtons() {
     btn.className = `gift-btn ${g.faction} tier-${g.tier}`;
     btn.dataset.giftId = g.id;
     btn.innerHTML = `
-      <div class="gb-top">
-        <span class="gb-emoji">${g.emoji}</span>
-        <span class="gb-name">${g.name}</span>
-        <span class="gb-coin">🪙 ${g.coins}</span>
+      <div class="gb-icon-wrap">${giftIconImg(g.id, 28)}</div>
+      <div class="gb-meta">
+        <div class="gb-top">
+          <span class="gb-name">${escapeHtml(g.name)}</span>
+          <span class="gb-coin">${uiIconSvg('coin', 12)} ${g.coins}</span>
+        </div>
+        <div class="gb-desc">${escapeHtml(g.shortDesc)}</div>
       </div>
-      <div class="gb-desc">${g.shortDesc}</div>
     `;
     btn.addEventListener('click', () => {
       audio.unlock();
@@ -954,11 +971,11 @@ if (btnAutoLive) {
     audio.unlock();
     if (mockStream.running) {
       mockStream.stop();
-      btnAutoLive.textContent = '🤖 Auto-Live Ramai: OFF';
+      btnAutoLive.innerHTML = `${uiIconSvg('bot', 14)} Auto-Live Ramai: OFF`;
       btnAutoLive.classList.remove('active-auto');
     } else {
       mockStream.start(selAutoIntensity.value);
-      btnAutoLive.textContent = '🤖 Auto-Live Ramai: ON';
+      btnAutoLive.innerHTML = `${uiIconSvg('bot', 14)} Auto-Live Ramai: ON`;
       btnAutoLive.classList.add('active-auto');
     }
   });
@@ -999,7 +1016,7 @@ if (btnPause) {
   btnPause.addEventListener('click', () => {
     const next = !engine.isPaused();
     engine.setPaused(next);
-    btnPause.textContent = next ? '▶ Lanjut' : '⏸ Jeda';
+    btnPause.innerHTML = next ? `${uiIconSvg('play', 12)} Lanjut` : `${uiIconSvg('pause', 12)} Jeda`;
   });
 }
 if (btnNextRound) {
@@ -1049,12 +1066,12 @@ window.__GAME_DEBUG__ = {
     await startNewRound();
     if (startAuto && btnAutoLive) {
       mockStream.start(selAutoIntensity ? selAutoIntensity.value : 'medium');
-      btnAutoLive.textContent = '🤖 Auto-Live Ramai: ON';
+      btnAutoLive.innerHTML = `${uiIconSvg('bot', 14)} Auto-Live Ramai: ON`;
       btnAutoLive.classList.add('active-auto');
     }
     if (wsParam) bus.connectWebSocket(wsParam);
   } catch (err) {
     console.error('Boot error:', err);
-    addChatLine('❌ ERROR', 'Gagal memuat aset 3D. Pastikan dijalankan via HTTP server!', 'alert-sab');
+    addChatLine(`${uiIconSvg('cross', 12)} ERROR`, 'Gagal memuat aset 3D. Pastikan dijalankan via HTTP server!', 'alert-sab');
   }
 })();

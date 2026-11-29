@@ -52,7 +52,7 @@
       display: flex; align-items: center; justify-content: space-between;
       background: rgba(255,255,255,0.02);
     }
-    .sp-title { font-size: 13px; font-weight: 800; letter-spacing: 0.3px; }
+    .sp-title { font-size: 13px; font-weight: 800; letter-spacing: 0.3px; display: inline-flex; align-items: center; gap: 6px; }
     .sp-sub { font-size: 11px; color: var(--muted); }
     .sp-body {
       flex: 1; overflow-y: auto; padding: 11px 12px;
@@ -70,7 +70,7 @@
     }
     .card-title {
       font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px;
-      color: var(--accent); display: flex; justify-content: space-between; align-items: center;
+      color: var(--accent); display: flex; align-items: center; gap: 6px;
     }
     .card-title.def { color: #4ade80; }
     .card-title.sab { color: #f87171; }
@@ -89,6 +89,7 @@
       border: 1px solid rgba(255,255,255,0.14);
       border-radius: 7px; padding: 6px 9px;
       font-size: 11.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
       transition: transform 0.08s, border-color 0.14s, background 0.14s;
     }
     button:hover { background: #283549; border-color: rgba(255,255,255,0.28); }
@@ -99,12 +100,20 @@
     button.danger { background: #b91c1c; border-color: #ef4444; color: #fff; }
     button.active-auto { background: linear-gradient(90deg, #16a34a, #0284c7); border-color: #4ade80; color: #fff; }
 
-    /* Gift Buttons */
+    /* Glossy SVG Vector Icon System */
+    .gift-svg {
+      display: inline-block; vertical-align: middle; object-fit: contain; flex-shrink: 0;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.50));
+    }
+    .ui-svg { display: inline-block; vertical-align: -2px; flex-shrink: 0; }
+    .ico-slot { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    /* TikTok LIVE Gift Cards */
     .gift-grid { display: flex; flex-direction: column; gap: 6px; }
     .gift-btn {
-      text-align: left; padding: 7px 9px; border-radius: 8px;
-      display: flex; flex-direction: column; gap: 2px;
-      background: rgba(15, 23, 42, 0.85);
+      text-align: left; padding: 7px 9px; border-radius: 9px;
+      display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 9px;
+      background: rgba(15, 23, 42, 0.88);
     }
     .gift-btn.defend { border-left: 3px solid var(--def); }
     .gift-btn.sabotage { border-left: 3px solid var(--sab); }
@@ -112,11 +121,21 @@
       background: linear-gradient(135deg, rgba(250,204,21,0.16), rgba(236,72,153,0.14));
       border-color: rgba(250,204,21,0.45);
     }
+    .gb-icon-wrap {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.12), rgba(2,6,23,0.55));
+      border: 1px solid rgba(255,255,255,0.10);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .gb-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .gb-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .gb-emoji { font-size: 15px; }
-    .gb-name { font-weight: 700; font-size: 12px; flex: 1; }
-    .gb-coin { font-size: 10.5px; font-weight: 800; color: var(--gold); background: rgba(250,204,21,0.12); padding: 2px 6px; border-radius: 99px; }
-    .gb-desc { font-size: 10.5px; color: var(--muted); }
+    .gb-name { font-weight: 700; font-size: 12px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gb-coin {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 10.5px; font-weight: 800; color: var(--gold);
+      background: rgba(250,204,21,0.12); padding: 2px 6px; border-radius: 99px;
+    }
+    .gb-desc { font-size: 10.5px; color: var(--muted); line-height: 1.25; }
 
     /* Center 9:16 TikTok Phone Frame */
     #stage-center {
@@ -173,7 +192,7 @@
       border-color: #ef4444; background: rgba(69,10,10,0.88);
     }
     .unit-hud.dead { opacity: 0.35; }
-    .unit-name { font-size: 9px; font-weight: 700; white-space: nowrap; margin-bottom: 2px; }
+    .unit-name { font-size: 9px; font-weight: 700; white-space: nowrap; margin-bottom: 2px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
     .hp-track { width: 100%; height: 3.5px; background: rgba(255,255,255,0.14); border-radius: 2px; overflow: hidden; }
     .hp-fill { height: 100%; transition: width 0.1s; }
     .hp-fill.survivor { background: #22c55e; }
@@ -181,6 +200,7 @@
     .hp-fill.mutant { background: #ef4444; }
     .float-dmg {
       position: absolute; transform: translate(-50%, -50%);
+      display: inline-flex; align-items: center; gap: 4px;
       font-weight: 900; text-shadow: 0 2px 4px rgba(0,0,0,0.95);
       white-space: nowrap; pointer-events: none;
     }
@@ -220,7 +240,7 @@
     }
     .bar-fill { height: 100%; transition: width 0.16s, background 0.2s; }
     .bar-label {
-      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
       font-size: 10px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,0.95);
     }
 
@@ -232,12 +252,13 @@
       background: rgba(10, 15, 24, 0.72); border: 1px solid rgba(255,255,255,0.09);
       border-radius: 8px; padding: 4px 6px;
     }
-    .sb-h { font-size: 9px; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; }
-    .sultan-row { display: flex; justify-content: space-between; font-size: 9.5px; color: #e2e8f0; }
+    .sb-h { font-size: 9px; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; }
+    .sultan-row { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; color: #e2e8f0; gap: 4px; }
+    .sultan-row span { display: inline-flex; align-items: center; gap: 3px; }
     .sultan-empty { font-size: 9px; color: var(--muted); }
 
     #hud-buffs { display: flex; gap: 4px; flex-wrap: wrap; }
-    .buff-pill { font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; }
+    .buff-pill { font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; display: inline-flex; align-items: center; gap: 4px; }
     .buff-pill.fire { background: rgba(250,204,21,0.22); border: 1px solid #facc15; color: #fef08a; }
     .buff-pill.shield { background: rgba(56,189,248,0.22); border: 1px solid #38bdf8; color: #bae6fd; }
     .buff-pill.storm { background: rgba(239,68,68,0.25); border: 1px solid #ef4444; color: #fecaca; }
@@ -258,7 +279,7 @@
     }
     #gift-banner.show { display: flex; }
     #gift-banner.sabotage { border-color: var(--sab); background: rgba(45, 10, 15, 0.92); }
-    #gift-banner-emoji { font-size: 20px; }
+    #gift-banner-emoji { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     #gift-banner-title { font-size: 11px; font-weight: 900; }
     #gift-banner-sub { font-size: 9.5px; color: #cbd5e1; }
     #gift-banner-combo {
@@ -271,9 +292,10 @@
       background: rgba(185, 28, 28, 0.90); border: 1px solid #fca5a5;
       color: #fff; text-align: center; font-weight: 900; font-size: 10px;
       padding: 4px 7px; border-radius: 7px;
+      align-items: center; justify-content: center; gap: 5px;
       animation: pulseVignette 0.55s infinite alternate;
     }
-    #crisis-banner.show { display: block; }
+    #crisis-banner.show { display: flex; }
 
     /* Bottom Cheat Sheet & Chat Safe Zone */
     #bottom-safe-zone {
@@ -286,17 +308,19 @@
       border-radius: 9px; padding: 5px 7px;
       font-size: 9.5px; font-weight: 700; text-align: center;
     }
+    .cheat-strip span { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
     #chat-feed {
       display: flex; flex-direction: column; gap: 3px; min-height: 76px; justify-content: flex-end;
     }
     .chat-line {
       background: rgba(0, 0, 0, 0.48); padding: 3px 7px; border-radius: 7px;
       font-size: 10.5px; line-height: 1.25; width: fit-content; max-width: 96%;
+      display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
     }
     .chat-line.gift-def { border-left: 2px solid var(--def); background: rgba(20, 83, 45, 0.62); }
     .chat-line.gift-sab { border-left: 2px solid var(--sab); background: rgba(127, 29, 29, 0.62); }
     .chat-line.alert-sab { border-left: 2px solid var(--gold); background: rgba(153, 27, 27, 0.82); font-weight: 700; }
-    .chat-badge { font-weight: 800; color: #7dd3fc; }
+    .chat-badge { font-weight: 800; color: #7dd3fc; display: inline-flex; align-items: center; gap: 4px; }
 
     /* Round Recap Overlay */
     #recap-overlay {
@@ -373,14 +397,14 @@
   </script>
 </head>
 <body class="compact-hud mini-labels">
-  <button id="btn-exit-obs" class="primary">✕ Keluar Mode OBS</button>
+  <button id="btn-exit-obs" class="primary"><span class="ico-slot" data-ui-icon="cross" data-ico-size="13"></span> Keluar Mode OBS</button>
 
   <div id="studio-layout">
     <!-- LEFT PANEL: Gift Simulator Deck -->
     <aside class="studio-panel">
       <div class="sp-head">
         <div>
-          <div class="sp-title">🎁 Simulator Gift TikTok</div>
+          <div class="sp-title"><span class="ico-slot" data-ui-icon="gift" data-ico-size="15"></span> Simulator Gift TikTok</div>
           <div class="sp-sub">Klik gift untuk lihat aksi 3D real-time</div>
         </div>
       </div>
@@ -390,7 +414,7 @@
           <div class="card-title">Pengirim &amp; Combo Streak</div>
           <div class="row">
             <input id="inp-username" type="text" value="SultanJakarta" placeholder="Username..." />
-            <button id="btn-random-user" style="flex:0 0 auto;">🎲</button>
+            <button id="btn-random-user" style="flex:0 0 auto;"><span class="ico-slot" data-ui-icon="dice" data-ico-size="15"></span></button>
           </div>
           <div class="row">
             <button data-combo="1" class="active">x1</button>
@@ -401,24 +425,24 @@
         </div>
 
         <div class="card">
-          <div class="card-title def">🛡️ Kubu Penyelamat (Defend)</div>
+          <div class="card-title def"><span class="ico-slot" data-ui-icon="shield" data-ico-size="14"></span> Kubu Penyelamat (Defend)</div>
           <div id="defend-gift-grid" class="gift-grid"></div>
         </div>
 
         <div class="card">
-          <div class="card-title sab">☠️ Kubu Penghancur (Sabotage)</div>
+          <div class="card-title sab"><span class="ico-slot" data-ui-icon="skull" data-ico-size="14"></span> Kubu Penghancur (Sabotage)</div>
           <div id="sabotage-gift-grid" class="gift-grid"></div>
         </div>
 
         <div class="card">
-          <div class="card-title">💬 Chat &amp; Tap Likes Gratis</div>
+          <div class="card-title"><span class="ico-slot" data-ui-icon="chat" data-ico-size="14"></span> Chat &amp; Tap Likes Gratis</div>
           <div class="row">
             <button id="btn-quick-manusia" class="good">!manusia (1)</button>
             <button id="btn-quick-zombie" class="danger">!zombie (2)</button>
           </div>
           <div class="row">
-            <button id="btn-like-25">❤️ +25 Likes</button>
-            <button id="btn-like-100">🔥 +100 Likes</button>
+            <button id="btn-like-25"><span class="ico-slot" data-ui-icon="heart" data-ico-size="13"></span> +25 Likes</button>
+            <button id="btn-like-100"><span class="ico-slot" data-ui-icon="flame" data-ico-size="13"></span> +100 Likes</button>
           </div>
           <div id="like-progress-text" style="font-size:10.5px;color:var(--muted);">Tap Likes: 0 (Bonus tiap 100)</div>
           <div class="row">
@@ -452,17 +476,17 @@
 
             <div class="bar-track" style="height:16px;">
               <div id="hud-human-fill" class="bar-fill" style="width:100%;background:#22c55e;"></div>
-              <div id="hud-human-text" class="bar-label" style="font-size:10px;">🏰 HP Benteng Manusia 100%</div>
+              <div id="hud-human-text" class="bar-label" style="font-size:10px;"><span class="ico-slot" data-ui-icon="fortress" data-ico-size="12"></span> HP Benteng Manusia 100%</div>
             </div>
 
             <div class="goals-grid">
               <div class="bar-track" style="height:13px;">
                 <div id="goal-defend-fill" class="bar-fill" style="width:0%;background:#38bdf8;"></div>
-                <div id="goal-defend-text" class="bar-label" style="font-size:9px;">✈️ Airstrike 0/100</div>
+                <div id="goal-defend-text" class="bar-label" style="font-size:9px;"><span class="ico-slot" data-ui-icon="missile" data-ico-size="11"></span> Airstrike 0/100</div>
               </div>
               <div class="bar-track" style="height:13px;">
                 <div id="goal-sabotage-fill" class="bar-fill" style="width:0%;background:#f97316;"></div>
-                <div id="goal-sabotage-text" class="bar-label" style="font-size:9px;">👾 Boss 0/100</div>
+                <div id="goal-sabotage-text" class="bar-label" style="font-size:9px;"><span class="ico-slot" data-ui-icon="boss" data-ico-size="11"></span> Boss 0/100</div>
               </div>
             </div>
 
@@ -471,18 +495,18 @@
 
           <div class="sultan-grid">
             <div class="sultan-box">
-              <div class="sb-h" style="color:#4ade80;">🛡️ Top Penyelamat</div>
+              <div class="sb-h" style="color:#4ade80;"><span class="ico-slot" data-ui-icon="shield" data-ico-size="11"></span> Top Penyelamat</div>
               <div id="sultan-defend-list"></div>
             </div>
             <div class="sultan-box">
-              <div class="sb-h" style="color:#f87171;">☠️ Top Penghancur</div>
+              <div class="sb-h" style="color:#f87171;"><span class="ico-slot" data-ui-icon="skull" data-ico-size="11"></span> Top Penghancur</div>
               <div id="sultan-sabotage-list"></div>
             </div>
           </div>
 
           <div id="boss-hud">
             <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:800;margin-bottom:2px;">
-              <span id="boss-hud-name">💀 GIANT BOSS</span>
+              <span id="boss-hud-name" style="display:inline-flex;align-items:center;gap:4px;"><span class="ico-slot" data-ui-icon="boss" data-ico-size="12"></span> GIANT BOSS</span>
               <span id="boss-hud-hp-text">880 / 880</span>
             </div>
             <div class="bar-track" style="height:9px;">
@@ -490,10 +514,17 @@
             </div>
           </div>
 
-          <div id="crisis-banner">⚠️ MARKAS KRITIS! KIRIM 🌹 ROSE / 🫶 HEART SEKARANG!</div>
+          <div id="crisis-banner">
+            <span class="ico-slot" data-ui-icon="warning" data-ico-size="13"></span>
+            <span>MARKAS KRITIS! KIRIM</span>
+            <img class="gift-svg" src="./assets/icons/gift_rose.svg?v=16" width="14" height="14" alt="Rose" />
+            <span>ROSE /</span>
+            <img class="gift-svg" src="./assets/icons/gift_finger_heart.svg?v=16" width="14" height="14" alt="Heart" />
+            <span>HEART SEKARANG!</span>
+          </div>
 
           <div id="gift-banner">
-            <div id="gift-banner-emoji">🔫</div>
+            <div id="gift-banner-emoji"><img class="gift-svg" src="./assets/icons/gift_money_gun.svg?v=16" width="36" height="36" alt="Gift" /></div>
             <div style="flex:1;">
               <div id="gift-banner-title">@SultanJakarta</div>
               <div id="gift-banner-sub">AIRSTRIKE!</div>
@@ -506,17 +537,17 @@
         <div id="bottom-safe-zone">
           <div id="chat-feed"></div>
           <div class="cheat-strip">
-            <span>🤖199 Sentry</span>
-            <span>🔫500 Rudal</span>
-            <span>⚡1K Laser!</span>
-            <span>🍦1 Zomb</span>
-            <span>☣️199 Asam</span>
-            <span>🌌1K Titan!</span>
+            <span><img class="gift-svg" src="./assets/icons/gift_sentry_turret.svg?v=16" width="14" height="14" alt="" />199 Sentry</span>
+            <span><img class="gift-svg" src="./assets/icons/gift_money_gun.svg?v=16" width="14" height="14" alt="" />500 Rudal</span>
+            <span><img class="gift-svg" src="./assets/icons/gift_orbital_laser.svg?v=16" width="14" height="14" alt="" />1K Laser!</span>
+            <span><img class="gift-svg" src="./assets/icons/gift_ice_cream.svg?v=16" width="14" height="14" alt="" />1 Zomb</span>
+            <span><img class="gift-svg" src="./assets/icons/gift_bio_mortar.svg?v=16" width="14" height="14" alt="" />199 Asam</span>
+            <span><img class="gift-svg" src="./assets/icons/gift_galaxy_boss.svg?v=16" width="14" height="14" alt="" />1K Titan!</span>
           </div>
         </div>
 
         <div id="recap-overlay">
-          <h2 id="recap-title" style="font-size:20px;font-weight:900;">🏆 EVAKUASI BERHASIL!</h2>
+          <h2 id="recap-title" style="font-size:20px;font-weight:900;display:inline-flex;align-items:center;gap:8px;"><span class="ico-slot" data-ui-icon="trophy" data-ico-size="22"></span> EVAKUASI BERHASIL!</h2>
           <div id="recap-sub" style="font-size:12px;color:#cbd5e1;"></div>
           <div id="recap-mvp-list" class="recap-box"></div>
           <div id="recap-countdown" style="font-size:12px;font-weight:800;color:var(--gold);">Ronde berikutnya...</div>
@@ -528,7 +559,7 @@
     <aside class="studio-panel">
       <div class="sp-head">
         <div>
-          <div class="sp-title">🎛️ Kontrol Studio &amp; Analitik</div>
+          <div class="sp-title"><span class="ico-slot" data-ui-icon="sliders" data-ico-size="15"></span> Kontrol Studio &amp; Analitik</div>
           <div class="sp-sub">Simulasi crowd, kamera &amp; mode OBS</div>
         </div>
         <span id="conn-badge" class="conn-pill mock">SIMULASI</span>
@@ -536,8 +567,8 @@
 
       <div class="sp-body">
         <div class="card">
-          <div class="card-title">🤖 Auto-Live Crowd Simulator</div>
-          <button id="btn-auto-live">🤖 Auto-Live Ramai: OFF</button>
+          <div class="card-title"><span class="ico-slot" data-ui-icon="bot" data-ico-size="14"></span> Auto-Live Crowd Simulator</div>
+          <button id="btn-auto-live"><span class="ico-slot" data-ui-icon="bot" data-ico-size="14"></span> Auto-Live Ramai: OFF</button>
           <select id="sel-auto-intensity">
             <option value="low">Keramaian Santai (1 event / ~3s)</option>
             <option value="medium" selected>Keramaian Aktif (1 event / ~1.5s)</option>
@@ -546,19 +577,19 @@
         </div>
 
         <div class="card">
-          <div class="card-title">🎬 Skenario Drama 1-Klik</div>
+          <div class="card-title"><span class="ico-slot" data-ui-icon="clapper" data-ico-size="14"></span> Skenario Drama 1-Klik</div>
           <div class="row">
-            <button data-scenario="rose_war">🌹 War Rose vs 🍦</button>
-            <button data-scenario="boss_invasion">🌌 Badai + Boss</button>
+            <button data-scenario="rose_war"><img class="gift-svg" src="./assets/icons/gift_rose.svg?v=16" width="15" height="15" alt="" /> War Rose vs <img class="gift-svg" src="./assets/icons/gift_ice_cream.svg?v=16" width="15" height="15" alt="" /></button>
+            <button data-scenario="boss_invasion"><img class="gift-svg" src="./assets/icons/gift_galaxy_boss.svg?v=16" width="15" height="15" alt="" /> Badai + Boss</button>
           </div>
           <div class="row">
-            <button data-scenario="critical_comeback">🐶 Comeback Kritis</button>
-            <button data-scenario="sultan_clash">🔫 Sultan Showdown</button>
+            <button data-scenario="critical_comeback"><img class="gift-svg" src="./assets/icons/gift_corgi_supply.svg?v=16" width="15" height="15" alt="" /> Comeback Kritis</button>
+            <button data-scenario="sultan_clash"><img class="gift-svg" src="./assets/icons/gift_money_gun.svg?v=16" width="15" height="15" alt="" /> Sultan Showdown</button>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-title">📊 Telemetri Monetisasi &amp; Balance</div>
+          <div class="card-title"><span class="ico-slot" data-ui-icon="chart" data-ico-size="14"></span> Telemetri Monetisasi &amp; Balance</div>
           <div class="tel-grid">
             <div class="tel-box">
               <div class="tel-k">Total Koin Sesi</div>
@@ -578,8 +609,8 @@
             </div>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;">
-            <span id="tel-def-pct" style="color:#4ade80;">🛡️ 50%</span>
-            <span id="tel-sab-pct" style="color:#f87171;">50% ☠️</span>
+            <span id="tel-def-pct" style="color:#4ade80;display:inline-flex;align-items:center;gap:4px;"><span class="ico-slot" data-ui-icon="shield" data-ico-size="12"></span> 50%</span>
+            <span id="tel-sab-pct" style="color:#f87171;display:inline-flex;align-items:center;gap:4px;">50% <span class="ico-slot" data-ui-icon="skull" data-ico-size="12"></span></span>
           </div>
           <div class="tug-bar">
             <div id="tel-tug-def-bar" class="tug-fill" style="width:50%;"></div>
@@ -587,20 +618,20 @@
         </div>
 
         <div class="card">
-          <div class="card-title">🎥 Bandingkan Opsi View 9:16</div>
+          <div class="card-title"><span class="ico-slot" data-ui-icon="camera" data-ico-size="14"></span> Bandingkan Opsi View 9:16</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-            <button data-cam="siege_lane" class="active">🎯 Opsi 1: Siege Lane</button>
-            <button data-cam="diagonal">📐 Opsi 2: Diagonal 3/4</button>
-            <button data-cam="wide">🗺️ Opsi 3: Wide Full</button>
-            <button data-cam="topdown">🛰️ Taktikal Atas</button>
+            <button data-cam="siege_lane" class="active"><span class="ico-slot" data-ui-icon="target" data-ico-size="13"></span> Opsi 1: Siege Lane</button>
+            <button data-cam="diagonal"><span class="ico-slot" data-ui-icon="diagCam" data-ico-size="13"></span> Opsi 2: Diagonal 3/4</button>
+            <button data-cam="wide"><span class="ico-slot" data-ui-icon="wideCam" data-ico-size="13"></span> Opsi 3: Wide Full</button>
+            <button data-cam="topdown"><span class="ico-slot" data-ui-icon="topCam" data-ico-size="13"></span> Taktikal Atas</button>
           </div>
           <div class="row">
-            <button data-cam="auto">🎯 Auto Duel</button>
-            <button data-cam="fortress">🏰 Fokus Benteng</button>
+            <button data-cam="auto"><span class="ico-slot" data-ui-icon="target" data-ico-size="13"></span> Auto Duel</button>
+            <button data-cam="fortress"><span class="ico-slot" data-ui-icon="fortress" data-ico-size="13"></span> Fokus Benteng</button>
           </div>
           <div>
             <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-bottom:3px;">
-              <span>🔍 Jarak Zoom Kamera</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;"><span class="ico-slot" data-ui-icon="zoom" data-ico-size="12"></span> Jarak Zoom Kamera</span>
               <span id="zoom-val" style="color:var(--text);font-weight:700;">1.00x</span>
             </div>
             <input id="slider-zoom" type="range" min="0.65" max="1.50" step="0.05" value="1.00" style="width:100%;accent-color:var(--accent);" />
@@ -621,14 +652,14 @@
             <label style="display:flex;align-items:center;gap:5px;"><input id="chk-sfx" type="checkbox" checked /> Audio SFX</label>
           </div>
           <div class="row">
-            <button id="btn-pause">⏸ Jeda</button>
-            <button id="btn-next-round" class="primary">↻ Ronde Baru</button>
+            <button id="btn-pause"><span class="ico-slot" data-ui-icon="pause" data-ico-size="12"></span> Jeda</button>
+            <button id="btn-next-round" class="primary"><span class="ico-slot" data-ui-icon="refresh" data-ico-size="12"></span> Ronde Baru</button>
           </div>
-          <button id="btn-obs-mode" class="good">📺 Mode OBS Fullscreen 9:16</button>
+          <button id="btn-obs-mode" class="good"><span class="ico-slot" data-ui-icon="tv" data-ico-size="14"></span> Mode OBS Fullscreen 9:16</button>
         </div>
 
         <div class="card">
-          <div class="card-title">🔗 Sambungan TikTok LIVE (Fase 2)</div>
+          <div class="card-title"><span class="ico-slot" data-ui-icon="link" data-ico-size="14"></span> Sambungan TikTok LIVE (Fase 2)</div>
           <div style="font-size:10.5px;color:var(--muted);">
             Siap menerima stream JSON dari <code>tiktok-live-connector</code> via WebSocket tanpa ubah gameplay.
           </div>
